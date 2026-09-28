@@ -1,0 +1,100 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireRole } from '@/lib/api-auth'
+
+export async function GET(request: NextRequest) {
+  try {
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
+    if (response) return response
+
+    const { searchParams } = new URL(request.url)
+    const ratingFilter = searchParams.get('rating')
+    const categoryFilter = searchParams.get('category')
+
+    const where: Record<string, unknown> = { businessId: session.businessId }
+    if (ratingFilter) where.rating = parseInt(ratingFilter, 10)
+    if (categoryFilter && categoryFilter !== 'all') where.category = categoryFilter
+
+    const feedback = await db.customerFeedback.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+
+    // Compute stats
+    const totalReviews = feedback.length
+    const sumRating = feedback.reduce((sum, f) => sum + f.rating, 0)
+    const averageRating = totalReviews > 0 ? sumRating / totalReviews : 0
+
+    // Rating distribution
+    const dist: Record<number, number> = {}
+    for (let i = 1; i <= 5; i++) dist[i] = 0
+    for (const f of feedback) {
+      if (dist[f.rating] !== undefined) dist[f.rating]++
+    }
+    const ratingDistribution = Object.entries(dist).map(([stars, count]) => ({
+      stars: parseInt(stars),
+      count,
+    }))
+
+    // NPS: promoters (4-5) minus detractors (1-2), as percentage
+    const promoters = feedback.filter((f) => f.rating >= 4).length
+    const detractors = feedback.filter((f) => f.rating <= 2).length
+    const npsScore = totalReviews > 0
+      ? Math.round(((promoters - detractors) / totalReviews) * 100)
+      : 0
+
+    // Response rate: feedback with comments / total
+    const withComment = feedback.filter((f) => f.comment && f.comment.trim().length > 0).length
+    const responseRate = totalReviews > 0 ? (withComment / totalReviews) * 100 : 0
+
+    return NextResponse.json({
+      stats: {
+        averageRating,
+        totalReviews,
+        responseRate,
+        npsScore,
+      },
+      ratingDistribution,
+      feedback,
+    })
+  } catch (error) {
+    console.error('Error fetching feedback:', error)
+    return NextResponse.json({ error: 'Failed to fetch feedback' }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
+    if (response) return response
+
+    const body = await request.json()
+    const { rating, category, comment, customerName } = body
+
+    if (!rating || rating < 1 || rating > 5) {
+      return NextResponse.json({ error: 'Rating must be between 1 and 5' }, { status: 400 })
+    }
+    if (!category) {
+      return NextResponse.json({ error: 'Category is required' }, { status: 400 })
+    }
+    if (!comment || comment.trim().length < 5) {
+      return NextResponse.json({ error: 'Comment must be at least 5 characters' }, { status: 400 })
+    }
+
+    const feedback = await db.customerFeedback.create({
+      data: {
+        businessId: session.businessId,
+        customerName: customerName || null,
+        rating: Number(rating),
+        category,
+        comment: comment.trim(),
+      },
+    })
+
+    return NextResponse.json(feedback, { status: 201 })
+  } catch (error) {
+    console.error('Error creating feedback:', error)
+    return NextResponse.json({ error: 'Failed to create feedback' }, { status: 500 })
+  }
+}

@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { verifyPassword, createBusinessSession } from '@/lib/auth'
+import { z } from 'zod/v4'
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+})
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const parsed = loginSchema.safeParse(body)
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Please enter a valid email and password' },
+        { status: 400 }
+      )
+    }
+
+    const { email, password } = parsed.data
+
+    const user = await db.user.findUnique({
+      where: { email },
+      include: { business: { select: { id: true, onboardingComplete: true } } },
+    })
+
+    if (!user || !user.isActive) {
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
+    }
+
+    if (!user.business?.onboardingComplete) {
+      return NextResponse.json({ error: 'Business setup not complete' }, { status: 403 })
+    }
+
+    const valid = verifyPassword(password, user.passwordHash)
+    if (!valid) {
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
+    }
+
+    const session = await createBusinessSession({
+      id: user.id,
+      role: user.role,
+      name: user.name,
+      businessId: user.businessId,
+    })
+
+    return NextResponse.json({ session })
+  } catch (error) {
+    console.error('Login error:', error)
+    return NextResponse.json({ error: 'Login failed' }, { status: 500 })
+  }
+}

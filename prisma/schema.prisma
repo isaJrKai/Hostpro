@@ -1,0 +1,677 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================================
+// PLATFORM LAYER — Multi-tenant foundation
+// =====================================================================
+
+model Organization {
+  id        String     @id @default(cuid())
+  name      String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  businesses Business[]
+}
+
+model Business {
+  id                  String             @id @default(cuid())
+  organizationId      String
+  organization        Organization       @relation(fields: [organizationId], references: [id])
+  name                String
+  type                String             // BAR, RESTAURANT, HOTEL, BAR_RESTAURANT, BAR_HOTEL, RESTAURANT_HOTEL, FULL_SERVICE
+  currency            String             @default("USD")
+  timezone            String             @default("UTC")
+  language            String             @default("en")
+  logoUrl             String?
+  venueCode           String             @unique @default("")
+  onboardingComplete  Boolean            @default(false)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @default(now())
+
+  // Relations — Core
+  locations           Location[]
+  settings            SystemSetting[]
+  users               User[]
+  staffMembers        Staff[]
+
+  // Relations — Menu & Orders
+  menuCategories      MenuCategory[]
+  menuItems           MenuItem[]
+  diningTables        DiningTable[]
+  tableReservations   TableReservation[]
+  orders              Order[]
+  bills               Bill[]
+
+  // Relations — Hotel
+  roomTypes           RoomType[]
+  rooms               Room[]
+  roomReservations    RoomReservation[]
+  housekeepingTasks   HousekeepingTask[]
+
+  // Relations — Inventory
+  inventoryCategories InventoryCategory[]
+  inventoryUnits      InventoryUnit[]
+  suppliers           Supplier[]
+  inventoryItems      InventoryItem[]
+
+  // Relations — Engagement
+  customerFeedback    CustomerFeedback[]
+  staffKudos          StaffKudos[]
+  kudos               Kudos[]
+
+  // Relations — Marketing & Events
+  events              Event[]
+  promotions          Promotion[]
+  flashSales          FlashSale[]
+  ads                 Ad[]
+
+  // Relations — Loyalty
+  loyaltyRules        LoyaltyRule[]
+  customerLoyalty     CustomerLoyalty[]
+}
+
+model Location {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id])
+  name       String
+  address    String?
+  phone      String?
+  email      String?
+  isPrimary  Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  outlets    Outlet[]
+}
+
+model Outlet {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  name       String
+  type       String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model SystemSetting {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  key        String
+  value      String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([businessId, key])
+}
+
+// =====================================================================
+// AUTH MODULE — Business users, staff, sessions
+// =====================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         String    @default("OWNER") // OWNER, MANAGER, ADMIN
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  staffId   String?
+  staff     Staff?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  identity  String   // "business" or "staff"
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Staff {
+  id             String      @id @default(cuid())
+  name           String
+  nickname       String?     // Display name / handle for kudos leaderboard
+  email          String?
+  phone          String?
+  role           String      @default("STAFF") // MANAGER, RECEPTIONIST, BARTENDER, SERVER, CHEF, HOUSEKEEPER, MAINTENANCE
+  department     String      @default("GENERAL")
+  status         String      @default("ACTIVE")
+  hireDate       DateTime    @default(now())
+  hourlyRate     Decimal?    @db.Decimal(10, 2)
+  pinHash        String?
+  staffCode      String?     @unique
+  businessId     String
+  business       Business    @relation(fields: [businessId], references: [id])
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  sessions       Session[]
+  receivedKudos  StaffKudos[]
+  kudos          Kudos[]
+}
+
+// =====================================================================
+// MENU MODULE — Categories and items
+// =====================================================================
+
+model MenuCategory {
+  id         String     @id @default(cuid())
+  name       String
+  type       String     @default("FOOD") // FOOD, DRINK, DESSERT, SPECIAL
+  sortOrder  Int        @default(0)
+  businessId String
+  business   Business   @relation(fields: [businessId], references: [id])
+  items      MenuItem[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+model MenuItem {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  categoryId  String
+  category    MenuCategory @relation(fields: [categoryId], references: [id])
+  businessId  String
+  business    Business     @relation(fields: [businessId], references: [id])
+  isAvailable Boolean      @default(true)
+  image       String?
+  prepTime    Int          @default(15) // minutes
+  orderItems  OrderItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+// =====================================================================
+// RESTAURANT MODULE — Tables, reservations, orders
+// =====================================================================
+
+model DiningTable {
+  id           String             @id @default(cuid())
+  name         String
+  capacity     Int                @default(4)
+  location     String?
+  status       String             @default("AVAILABLE") // AVAILABLE, OCCUPIED, RESERVED, MAINTENANCE
+  businessId   String
+  business     Business           @relation(fields: [businessId], references: [id])
+  orders       Order[]
+  reservations TableReservation[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model TableReservation {
+  id         String        @id @default(cuid())
+  tableId    String
+  table      DiningTable   @relation(fields: [tableId], references: [id])
+  businessId String
+  business   Business      @relation(fields: [businessId], references: [id])
+  guestName  String
+  guestPhone String?
+  date       DateTime
+  time       String        // HH:MM format
+  partySize  Int           @default(2)
+  status     String        @default("CONFIRMED") // CONFIRMED, CANCELLED, COMPLETED, NO_SHOW
+  notes      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model Order {
+  id              String       @id @default(cuid())
+  orderNumber     String       @unique
+  businessId      String
+  business        Business     @relation(fields: [businessId], references: [id])
+  tableId         String?
+  table           DiningTable? @relation(fields: [tableId], references: [id])
+  reservationId   String?
+  type            String       @default("DINE_IN") // DINE_IN, TAKEAWAY, DELIVERY
+  status          String       @default("PENDING") // PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED
+  staffNote       String?
+  deliveryName    String?
+  deliveryPhone   String?
+  deliveryAddress String?
+  deliveryStatus  String?      // PENDING, PICKED_UP, IN_TRANSIT, DELIVERED
+  riderName       String?      // Assigned delivery rider
+  riderPhone      String?      // Rider contact
+  items           OrderItem[]
+  totalAmount     Decimal     @db.Decimal(10, 2) @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int      @default(1)
+  price      Decimal  @db.Decimal(10, 2)
+  notes      String?
+  status     String   @default("PENDING") // PENDING, PREPARING, READY, SERVED, CANCELLED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// =====================================================================
+// BILLING MODULE — Bills and line items
+// =====================================================================
+
+model Bill {
+  id            String     @id @default(cuid())
+  billNumber    String     @unique
+  type          String     @default("RESTAURANT") // RESTAURANT, BAR, HOTEL, MINIBAR
+  guestName     String
+  businessId    String
+  business      Business   @relation(fields: [businessId], references: [id])
+  items         BillItem[]
+  subtotal      Decimal    @db.Decimal(10, 2) @default(0)
+  taxRate       Float      @default(0.1)
+  taxAmount     Decimal    @db.Decimal(10, 2) @default(0)
+  discount      Decimal    @db.Decimal(10, 2) @default(0)
+  totalAmount   Decimal    @db.Decimal(10, 2) @default(0)
+  paymentMethod String?    // CASH, CARD, MOBILE, ROOM_CHARGE
+  paymentStatus String     @default("UNPAID") // UNPAID, PARTIAL, PAID
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model BillItem {
+  id          String   @id @default(cuid())
+  billId      String
+  bill        Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  total       Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// =====================================================================
+// HOTEL MODULE — Room types, rooms, reservations, housekeeping
+// =====================================================================
+
+model RoomType {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  basePrice   Decimal   @db.Decimal(10, 2) @default(0)
+  maxGuests   Int       @default(2)
+  amenities   String    // JSON array of amenity strings
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  rooms       Room[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Room {
+  id           String             @id @default(cuid())
+  number       String             @unique
+  floor        Int                @default(1)
+  typeId       String
+  type         RoomType           @relation(fields: [typeId], references: [id])
+  status       String             @default("AVAILABLE") // AVAILABLE, OCCUPIED, MAINTENANCE, OUT_OF_SERVICE
+  businessId   String
+  business     Business           @relation(fields: [businessId], references: [id])
+  reservations RoomReservation[]
+  housekeeping HousekeepingTask[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model RoomReservation {
+  id          String    @id @default(cuid())
+  guestName   String
+  guestEmail  String?
+  guestPhone  String?
+  roomId      String
+  room        Room      @relation(fields: [roomId], references: [id])
+  checkIn     DateTime
+  checkOut    DateTime
+  status      String    @default("CONFIRMED") // CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, NO_SHOW
+  adults      Int       @default(1)
+  children    Int       @default(0)
+  notes       String?
+  totalAmount Decimal   @db.Decimal(10, 2) @default(0)
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model HousekeepingTask {
+  id          String    @id @default(cuid())
+  roomId      String
+  room        Room      @relation(fields: [roomId], references: [id])
+  type        String    @default("CLEANING") // CLEANING, MAINTENANCE, INSPECTION, TURNDOWN
+  priority    String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  status      String    @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, CANCELLED
+  assignedTo  String?
+  notes       String?
+  scheduledAt DateTime  @default(now())
+  completedAt DateTime?
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// =====================================================================
+// INVENTORY MODULE — Categories, units, items, stock
+// =====================================================================
+
+model InventoryCategory {
+  id          String           @id @default(cuid())
+  businessId  String
+  business    Business         @relation(fields: [businessId], references: [id])
+  name        String
+  description String?
+  sortOrder   Int              @default(0)
+  items       InventoryItem[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([businessId, name])
+}
+
+model InventoryUnit {
+  id          String           @id @default(cuid())
+  businessId  String
+  business    Business         @relation(fields: [businessId], references: [id])
+  name        String           // e.g. "Kilogram", "Liter", "Piece"
+  abbreviation String           // e.g. "kg", "L", "pc"
+  type        String           @default("COUNT") // WEIGHT, VOLUME, COUNT, PACKAGING
+  items       InventoryItem[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([businessId, abbreviation])
+}
+
+model Supplier {
+  id           String           @id @default(cuid())
+  businessId   String
+  business     Business         @relation(fields: [businessId], references: [id])
+  name         String
+  contactName  String?
+  email        String?
+  phone        String?
+  address      String?
+  notes        String?
+  isActive     Boolean          @default(true)
+  items        InventoryItem[]
+  movements    StockMovement[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model InventoryItem {
+  id           String             @id @default(cuid())
+  businessId   String
+  business     Business           @relation(fields: [businessId], references: [id])
+  name         String
+  description  String?
+  sku          String?
+  categoryId   String?
+  category     InventoryCategory? @relation(fields: [categoryId], references: [id])
+  unitId       String?
+  unit         InventoryUnit?    @relation(fields: [unitId], references: [id])
+  supplierId   String?
+  supplier     Supplier?         @relation(fields: [supplierId], references: [id])
+  costPerUnit  Decimal            @db.Decimal(10, 2) @default(0)
+  sellingPrice Decimal?           @db.Decimal(10, 2)
+  reorderPoint Float              @default(0)
+  reorderQty   Float              @default(0)
+  isArchived   Boolean            @default(false)
+  stockLevels  StockLevel[]
+  movements    StockMovement[]
+  countLines   StockCountLine[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model StockLevel {
+  id          String          @id @default(cuid())
+  itemId      String
+  item        InventoryItem   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  locationId  String
+  quantity    Float           @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([itemId, locationId])
+}
+
+model StockMovement {
+  id            String          @id @default(cuid())
+  businessId    String
+  item          InventoryItem   @relation(fields: [itemId], references: [id])
+  itemId        String
+  locationId    String
+  type          String          // RECEIPT, TRANSFER_IN, TRANSFER_OUT, WASTE, ADJUSTMENT, USAGE, COUNT_ADJUSTMENT
+  quantity      Float
+  unitCost      Decimal         @db.Decimal(10, 2) @default(0)
+  referenceType String?         // PURCHASE_ORDER, ORDER, WASTE_REPORT
+  referenceId   String?
+  supplierId    String?
+  supplier      Supplier?       @relation(fields: [supplierId], references: [id])
+  performedBy   String?         // userId or staffId
+  notes         String?
+  createdAt     DateTime        @default(now())
+}
+
+model StockCount {
+  id           String            @id @default(cuid())
+  businessId   String
+  locationId   String
+  status       String            @default("DRAFT") // DRAFT, IN_PROGRESS, COMPLETED
+  startedBy    String?
+  completedBy  String?
+  notes        String?
+  startedAt    DateTime          @default(now())
+  completedAt  DateTime?
+  lines        StockCountLine[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model StockCountLine {
+  id         String         @id @default(cuid())
+  countId    String
+  count      StockCount     @relation(fields: [countId], references: [id], onDelete: Cascade)
+  itemId     String
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  systemQty  Float
+  countedQty Float
+  variance   Float
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+// =====================================================================
+// FEEDBACK & KUDOS MODULE — Customer reviews, staff recognition
+// =====================================================================
+
+model CustomerFeedback {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id])
+  customerName String?
+  rating       Int      // 1-5 stars
+  category     String   // FOOD, SERVICE, AMBIENCE, CLEANLINESS, VALUE
+  comment      String
+  orderId      String?
+  tableId      String?
+  createdAt    DateTime @default(now())
+}
+
+model StaffKudos {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id])
+  staffId      String
+  staff        Staff    @relation(fields: [staffId], references: [id])
+  customerName String?
+  message      String?
+  createdAt    DateTime @default(now())
+}
+
+model Kudos {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id])
+  staffId      String
+  staff        Staff    @relation(fields: [staffId], references: [id])
+  customerName String?
+  orderId      String?
+  message      String?
+  createdAt    DateTime @default(now())
+}
+
+// =====================================================================
+// EVENTS MODULE — Events and RSVPs
+// =====================================================================
+
+model Event {
+  id           String     @id @default(cuid())
+  businessId   String
+  business     Business   @relation(fields: [businessId], references: [id])
+  title        String
+  description  String?
+  date         DateTime
+  time         String     // HH:MM format
+  coverCharge  Decimal    @db.Decimal(10, 2) @default(0)
+  image        String?
+  isSponsored  Boolean    @default(false)
+  sponsorName  String?
+  sponsorLogo  String?
+  isActive     Boolean    @default(true)
+  reactions    String     @default("{}") // JSON: { "like": 5, "love": 2 }
+  rsvps        EventRsvp[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model EventRsvp {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String?
+  createdAt DateTime @default(now())
+}
+
+// =====================================================================
+// PROMOTIONS MODULE — Promotions and flash sales
+// =====================================================================
+
+model Promotion {
+  id           String    @id @default(cuid())
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id])
+  title        String
+  description  String?
+  image        String?
+  type         String    @default("CUSTOM") // CUSTOM, BOGO, PERCENTAGE, FIXED
+  discountText String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isActive     Boolean   @default(true)
+  showOnDisplay Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model FlashSale {
+  id           String    @id @default(cuid())
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id])
+  title        String
+  discount     Float     // Percentage: e.g. 20 for 20% off
+  categories   String    @default("[]") // JSON array of category IDs
+  sponsorText  String?
+  startsAt     DateTime
+  endsAt       DateTime
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// =====================================================================
+// ADVERTISING MODULE — Ad placements
+// =====================================================================
+
+model Ad {
+  id           String    @id @default(cuid())
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id])
+  title        String
+  description  String?
+  image        String?
+  linkUrl      String?
+  sponsorName  String?
+  sponsorLogo  String?
+  placement    String    @default("ROTATION") // ROTATION, BANNER, SIDEBAR, POPUP
+  isActive     Boolean   @default(true)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// =====================================================================
+// LOYALTY MODULE — Stamp cards and rewards
+// =====================================================================
+
+model LoyaltyRule {
+  id              String           @id @default(cuid())
+  businessId      String
+  business        Business         @relation(fields: [businessId], references: [id])
+  name            String
+  description     String?
+  menuItemId      String?
+  requiredStamps  Int              @default(8)
+  rewardItemName  String
+  rewardItemDesc  String?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  customerLoyalty CustomerLoyalty[]
+}
+
+model CustomerLoyalty {
+  id           String      @id @default(cuid())
+  customerPhone String
+  ruleId       String
+  rule         LoyaltyRule @relation(fields: [ruleId], references: [id])
+  businessId   String
+  business     Business    @relation(fields: [businessId], references: [id])
+  stampsCount  Int         @default(0)
+  redeemed     Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([customerPhone, ruleId])
+}

@@ -1,0 +1,194 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CreditCard, Eye, Receipt } from 'lucide-react'
+import { toast } from 'sonner'
+import { useCurrency } from '@/lib/format'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Skeleton } from '@/components/ui/skeleton'
+import { apiFetch } from '@/lib/api-client'
+
+interface BillItem { id: string; description: string; quantity: number; unitPrice: number; total: number }
+interface Bill {
+  id: string; billNumber: string; type: string; guestName: string
+  subtotal: number; taxRate: number; taxAmount: number; discount: number; totalAmount: number
+  paymentMethod: string | null; paymentStatus: string
+  items: BillItem[]; createdAt: string; updatedAt: string
+}
+
+const typeBadge: Record<string, string> = { RESTAURANT: 'bg-amber-100 text-amber-800', BAR: 'bg-violet-100 text-violet-800', HOTEL: 'bg-cyan-100 text-cyan-800', ROOM_SERVICE: 'bg-emerald-100 text-emerald-800' }
+const payBadge: Record<string, string> = { PAID: 'bg-emerald-100 text-emerald-800', UNPAID: 'bg-rose-100 text-rose-800', PARTIAL: 'bg-amber-100 text-amber-800' }
+
+export default function BillingPage() {
+  const queryClient = useQueryClient()
+  const { format } = useCurrency()
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [payDialog, setPayDialog] = useState<Bill | null>(null)
+  const [payMethod, setPayMethod] = useState('')
+  const [detailDialog, setDetailDialog] = useState<Bill | null>(null)
+
+  const { data: bills = [], isLoading, isError } = useQuery<Bill[]>({
+    queryKey: ['bills'],
+    queryFn: () => apiFetch('/api/bills').then((r) => r.json()),
+  })
+
+  useEffect(() => {
+    if (isError) toast.error('Failed to load billing data')
+  }, [isError])
+
+  const payBill = useMutation({
+    mutationFn: ({ id, paymentMethod }: { id: string; paymentMethod: string }) =>
+      apiFetch(`/api/bills/${id}/pay`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentMethod }) }).then((r) => r.json()),
+    onSuccess: () => { toast.success('Payment recorded'); setPayDialog(null); setPayMethod(''); queryClient.invalidateQueries({ queryKey: ['bills'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }) },
+    onError: (e: Error) => toast.error(e.message || 'Payment failed'),
+  })
+
+  const filtered = statusFilter === 'ALL' ? bills : bills.filter((b) => b.paymentStatus === statusFilter)
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold">Billing & Payments</h2>
+        <p className="text-sm text-muted-foreground">Track payments, view bills, and manage invoices.</p>
+      </div>
+      {isLoading ? (
+        <Card>
+          <CardContent className="p-0">
+            <div className="max-h-[500px] overflow-x-auto overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {Array.from({ length: 10 }).map((_, i) => (
+                      <TableHead key={i}><Skeleton className="h-4 w-16" /></TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><div className="flex justify-end gap-1"><Skeleton className="h-8 w-8 rounded-md" /><Skeleton className="h-8 w-20 rounded-md" /></div></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : isError ? (
+        <div className="flex flex-col items-center justify-center py-12">
+          <p className="text-muted-foreground">Failed to load billing data</p>
+        </div>
+      ) : (
+        <>
+      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <TabsList>{['ALL', 'UNPAID', 'PAID'].map((s) => <TabsTrigger key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</TabsTrigger>)}</TabsList>
+      </Tabs>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="max-h-[500px] overflow-x-auto overflow-y-auto">
+            <Table>
+              <TableHeader><TableRow><TableHead>Bill #</TableHead><TableHead>Type</TableHead><TableHead>Guest</TableHead><TableHead className="hidden md:table-cell text-right">Subtotal</TableHead><TableHead className="hidden md:table-cell text-right">Tax</TableHead><TableHead className="hidden lg:table-cell text-right">Disc.</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Status</TableHead><TableHead className="hidden md:table-cell">Method</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+              <TableBody>
+                {filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={10}>
+                      <EmptyState icon={Receipt} title="No bills yet" description="Bills will appear here when orders are completed" />
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.map((b) => (
+                  <TableRow key={b.id}>
+                    <TableCell className="font-mono text-sm">{b.billNumber}</TableCell>
+                    <TableCell><Badge className={`text-xs ${typeBadge[b.type] || ''}`}>{b.type.replace('_', ' ')}</Badge></TableCell>
+                    <TableCell className="text-sm">{b.guestName}</TableCell>
+                    <TableCell className="hidden md:table-cell text-right text-sm">{format(b.subtotal)}</TableCell>
+                    <TableCell className="hidden md:table-cell text-right text-sm">{format(b.taxAmount)}</TableCell>
+                    <TableCell className="hidden lg:table-cell text-right text-sm">{b.discount > 0 ? <span>-{format(b.discount)}</span> : '—'}</TableCell>
+                    <TableCell className="text-right font-medium">{format(b.totalAmount)}</TableCell>
+                    <TableCell><Badge className={`text-xs ${payBadge[b.paymentStatus] || ''}`}>{b.paymentStatus.replace('_', ' ')}</Badge></TableCell>
+                    <TableCell className="hidden md:table-cell text-sm">{b.paymentMethod ? b.paymentMethod.replace('_', ' ') : '—'}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDetailDialog(b)}><Eye className="h-3.5 w-3.5" /></Button>
+                        {b.paymentStatus === 'UNPAID' && <Button size="sm" variant="outline" onClick={() => { setPayDialog(b); setPayMethod('') }}><CreditCard className="h-3 w-3 mr-1" />Pay</Button>}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+        </>
+      )}
+
+      {/* Pay Dialog */}
+      <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Pay Bill {payDialog?.billNumber}</DialogTitle></DialogHeader>
+          {payDialog && (
+            <div className="space-y-4">
+              <div className="text-center">
+                <p className="text-3xl font-bold text-amber-600">{format(payDialog.totalAmount)}</p>
+                <p className="text-sm text-muted-foreground">{payDialog.guestName}</p>
+              </div>
+              <div><label className="text-sm font-medium">Payment Method</label>
+                <Select value={payMethod} onValueChange={setPayMethod}>
+                  <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
+                  <SelectContent>{['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE'].map((m) => <SelectItem key={m} value={m}>{m.replace('_', ' ')}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <DialogFooter><Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button><Button onClick={() => payBill.mutate({ id: payDialog.id, paymentMethod: payMethod })} disabled={!payMethod || payBill.isPending}>Confirm Payment</Button></DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Detail Dialog */}
+      <Dialog open={!!detailDialog} onOpenChange={() => setDetailDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Bill {detailDialog?.billNumber}</DialogTitle></DialogHeader>
+          {detailDialog && (
+            <div className="space-y-4">
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Guest:</span><span>{detailDialog.guestName}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Type:</span><Badge className={`text-xs ${typeBadge[detailDialog.type] || ''}`}>{detailDialog.type.replace('_', ' ')}</Badge></div>
+              <Separator />
+              <div className="space-y-1">
+                {detailDialog.items.map((item) => (
+                  <div key={item.id} className="flex justify-between text-sm"><span>{item.description} x{item.quantity}</span><span>{format(item.total)}</span></div>
+                ))}
+              </div>
+              <Separator />
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between"><span>Subtotal</span><span>{format(detailDialog.subtotal)}</span></div>
+                <div className="flex justify-between"><span>Tax ({(detailDialog.taxRate * 100).toFixed(0)}%)</span><span>{format(detailDialog.taxAmount)}</span></div>
+                {detailDialog.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{format(detailDialog.discount)}</span></div>}
+                <Separator />
+                <div className="flex justify-between font-bold text-base"><span>Total</span><span>{format(detailDialog.totalAmount)}</span></div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
