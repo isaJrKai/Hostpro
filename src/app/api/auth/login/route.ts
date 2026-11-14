@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyPassword, createBusinessSession } from '@/lib/auth'
+import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(256),
 })
 
 export async function POST(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request)
     const body = await request.json()
     const parsed = loginSchema.safeParse(body)
 
@@ -21,9 +23,22 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password } = parsed.data
+    const normalizedEmail = email.toLowerCase().trim()
+    const ipKey = `business-login:ip:${clientIp}`
+    const emailKey = `business-login:email:${normalizedEmail}`
+
+    if (!checkRateLimit(ipKey, 10, 15 * 60 * 1000) || !checkRateLimit(emailKey, 5, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        {
+          error: 'Too many login attempts. Please wait a few minutes and try again.',
+          retryAfter: formatRateLimitRetryAfter(15 * 60 * 1000),
+        },
+        { status: 429 }
+      )
+    }
 
     const user = await db.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       include: { business: { select: { id: true, onboardingComplete: true } } },
     })
 

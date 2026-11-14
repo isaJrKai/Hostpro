@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyPin, createStaffSession } from '@/lib/auth'
+import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
 
 const staffLoginSchema = z.object({
-  venueCode: z.string().length(6),
-  identifier: z.string().min(1), // staffCode or phone
-  pin: z.string().length(4).or(z.string().length(6)),
+  venueCode: z.string().trim().length(6),
+  identifier: z.string().trim().min(1).max(64),
+  pin: z.string().trim().length(4).or(z.string().trim().length(6)),
 })
 
 export async function POST(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request)
     const body = await request.json()
     const parsed = staffLoginSchema.safeParse(body)
 
@@ -22,10 +24,25 @@ export async function POST(request: NextRequest) {
     }
 
     const { venueCode, identifier, pin } = parsed.data
+    const normalizedVenueCode = venueCode.toUpperCase()
+    const normalizedIdentifier = identifier.trim().toUpperCase()
+
+    const ipKey = `staff-login:ip:${clientIp}`
+    const identityKey = `staff-login:business:${normalizedVenueCode}:${normalizedIdentifier}`
+
+    if (!checkRateLimit(ipKey, 20, 15 * 60 * 1000) || !checkRateLimit(identityKey, 8, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        {
+          error: 'Too many staff login attempts. Please wait a few minutes and try again.',
+          retryAfter: formatRateLimitRetryAfter(15 * 60 * 1000),
+        },
+        { status: 429 }
+      )
+    }
 
     // Find business by venue code
     const business = await db.business.findUnique({
-      where: { venueCode: venueCode.toUpperCase() },
+      where: { venueCode: normalizedVenueCode },
       select: { id: true, name: true, type: true, currency: true, onboardingComplete: true },
     })
 
@@ -38,10 +55,7 @@ export async function POST(request: NextRequest) {
       where: {
         businessId: business.id,
         status: 'ACTIVE',
-        OR: [
-          { staffCode: identifier.toUpperCase() },
-          { phone: identifier },
-        ],
+        OR: [{ staffCode: normalizedIdentifier }, { phone: identifier }],
       },
     })
 
