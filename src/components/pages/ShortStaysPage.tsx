@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  ArrowLeft, ArrowRight, BedDouble, CalendarDays, CircleAlert,
-  Clock3, Copy, Home, Link2, Loader2, MapPin, Plus,
+  ArrowLeft, ArrowRight, BedDouble, CalendarDays, CircleAlert, CheckCircle2,
+  Clock3, Copy, Home, Link2, Loader2, LogOut, MapPin, Pencil, Plus,
   RefreshCw, ShieldCheck, Trash2, Users, Wallet,
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api-client'
@@ -165,6 +165,7 @@ export default function ShortStaysPage() {
   const [selectedPropertyId, setSelectedPropertyId] = useState('')
   const [month, setMonth] = useState(() => new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), 1)))
   const [propertyDialog, setPropertyDialog] = useState(false)
+  const [editPropertyDialog, setEditPropertyDialog] = useState(false)
   const [feedDialog, setFeedDialog] = useState(false)
   const [stayDialog, setStayDialog] = useState(false)
   const [propertyName, setPropertyName] = useState('')
@@ -175,6 +176,15 @@ export default function ShortStaysPage() {
   const [nightlyRate, setNightlyRate] = useState('')
   const [cleaningFee, setCleaningFee] = useState('0')
   const [amenities, setAmenities] = useState('')
+  const [editName, setEditName] = useState('')
+  const [editAddress, setEditAddress] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editTimezone, setEditTimezone] = useState('Africa/Kampala')
+  const [editGuests, setEditGuests] = useState('4')
+  const [editNightlyRate, setEditNightlyRate] = useState('0')
+  const [editCleaningFee, setEditCleaningFee] = useState('0')
+  const [editAmenities, setEditAmenities] = useState('')
+  const [editIsActive, setEditIsActive] = useState(true)
   const [feedPlatform, setFeedPlatform] = useState('AIRBNB')
   const [feedLabel, setFeedLabel] = useState('Airbnb calendar')
   const [feedUrl, setFeedUrl] = useState('')
@@ -272,6 +282,46 @@ export default function ShortStaysPage() {
       setNightlyRate('')
       setCleaningFee('0')
       setAmenities('')
+      await refresh()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const updateProperty = useMutation({
+    mutationFn: () => requestJson<Property>('/api/short-stays/properties/' + selectedPropertyId, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: editName,
+        address: editAddress || null,
+        description: editDescription || null,
+        timezone: editTimezone,
+        maxGuests: Number(editGuests),
+        baseNightlyRate: Number(editNightlyRate || 0),
+        cleaningFee: Number(editCleaningFee || 0),
+        amenities: editAmenities.split(',').map((value) => value.trim()).filter(Boolean),
+        isActive: editIsActive,
+      }),
+    }),
+    onSuccess: async () => {
+      toast.success('Property details updated')
+      setEditPropertyDialog(false)
+      await refresh()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const updateStayStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      requestJson<Reservation>('/api/short-stays/reservations/' + id, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: async (_stay, variables) => {
+      const label = variables.status === 'CHECKED_IN' ? 'Guest checked in'
+        : variables.status === 'CHECKED_OUT' ? 'Guest checked out'
+          : variables.status === 'NO_SHOW' ? 'Stay marked as no-show'
+            : 'Stay cancelled'
+      toast.success(label)
       await refresh()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -401,6 +451,30 @@ export default function ShortStaysPage() {
     } catch {
       toast.error('Copy was blocked by this browser. Select and copy the link manually.')
     }
+  }
+
+  function beginEditProperty() {
+    if (!selectedProperty) return
+    setEditName(selectedProperty.name)
+    setEditAddress(selectedProperty.address ?? '')
+    setEditDescription(selectedProperty.description ?? '')
+    setEditTimezone(selectedProperty.timezone)
+    setEditGuests(String(selectedProperty.maxGuests))
+    setEditNightlyRate(String(Number(selectedProperty.baseNightlyRate)))
+    setEditCleaningFee(String(Number(selectedProperty.cleaningFee)))
+    try {
+      const values = JSON.parse(selectedProperty.amenities) as string[]
+      setEditAmenities(Array.isArray(values) ? values.join(', ') : '')
+    } catch {
+      setEditAmenities('')
+    }
+    setEditIsActive(selectedProperty.isActive)
+    setEditPropertyDialog(true)
+  }
+
+  function submitEditProperty(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    updateProperty.mutate()
   }
 
   function submitProperty(event: FormEvent<HTMLFormElement>) {
@@ -546,6 +620,9 @@ export default function ShortStaysPage() {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
+                    {canManage && <Button variant="outline" className="rounded-xl border-stone-300 bg-white" onClick={beginEditProperty}>
+                      <Pencil className="mr-2 h-4 w-4" /> Edit details
+                    </Button>}
                     {canManage && <Button variant="outline" className="rounded-xl border-stone-300 bg-white" onClick={() => setFeedDialog(true)}>
                       <Link2 className="mr-2 h-4 w-4" /> Connect channel
                     </Button>}
@@ -718,7 +795,18 @@ export default function ShortStaysPage() {
                                 <div className="flex flex-wrap items-center gap-2"><p className="font-medium text-stone-900">{stay.guestName}</p><Badge variant="outline" className={statusTone(stay.status === 'CONFIRMED' ? 'SUCCESS' : 'PAUSED')}>{stay.status.replace(/_/g, ' ')}</Badge></div>
                                 <p className="mt-1 text-xs text-stone-500">{formatRange(stay.checkIn.slice(0, 10), stay.checkOut.slice(0, 10))} · {stay.adults + stay.children} guests</p>
                               </div>
-                              <p className="font-semibold tabular-nums text-stone-900">{format(Number(stay.totalAmount))}</p>
+                              <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                                <p className="font-semibold tabular-nums text-stone-900">{format(Number(stay.totalAmount))}</p>
+                                {stay.status === 'CONFIRMED' && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <Button size="sm" className="h-8 rounded-lg bg-emerald-800 px-2.5 text-xs text-white hover:bg-emerald-900" disabled={updateStayStatus.isPending} onClick={() => updateStayStatus.mutate({ id: stay.id, status: 'CHECKED_IN' })}><CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Check in</Button>
+                                    <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2.5 text-xs text-stone-600" disabled={updateStayStatus.isPending} onClick={() => { if (window.confirm('Cancel this stay? The dates will become available again.')) updateStayStatus.mutate({ id: stay.id, status: 'CANCELLED' }) }}>Cancel</Button>
+                                  </div>
+                                )}
+                                {stay.status === 'CHECKED_IN' && (
+                                  <Button size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-xs" disabled={updateStayStatus.isPending} onClick={() => updateStayStatus.mutate({ id: stay.id, status: 'CHECKED_OUT' })}><LogOut className="mr-1 h-3.5 w-3.5" /> Check out</Button>
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>}
@@ -749,6 +837,34 @@ export default function ShortStaysPage() {
               <Button type="button" variant="outline" className="rounded-xl" onClick={() => setPropertyDialog(false)}>Cancel</Button>
               <Button type="submit" className="rounded-xl bg-emerald-800 text-white hover:bg-emerald-900" disabled={createProperty.isPending}>
                 {createProperty.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save property
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editPropertyDialog} onOpenChange={setEditPropertyDialog}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader><DialogTitle className="font-serif text-xl">Property details</DialogTitle></DialogHeader>
+          <form className="space-y-4" onSubmit={submitEditProperty}>
+            <Field label="Property name"><Input className={inputClass} value={editName} onChange={(event) => setEditName(event.target.value)} required minLength={2} maxLength={100} /></Field>
+            <Field label="Address"><Input className={inputClass} value={editAddress} onChange={(event) => setEditAddress(event.target.value)} maxLength={300} /></Field>
+            <Field label="Description"><Textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} rows={2} maxLength={2000} /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Maximum guests"><Input className={inputClass} type="number" min="1" max="100" value={editGuests} onChange={(event) => setEditGuests(event.target.value)} required /></Field>
+              <Field label="Time zone"><Input className={inputClass} value={editTimezone} onChange={(event) => setEditTimezone(event.target.value)} required /></Field>
+              <Field label="Base nightly rate"><Input className={inputClass} type="number" min="0" step="0.01" value={editNightlyRate} onChange={(event) => setEditNightlyRate(event.target.value)} required /></Field>
+              <Field label="Cleaning fee"><Input className={inputClass} type="number" min="0" step="0.01" value={editCleaningFee} onChange={(event) => setEditCleaningFee(event.target.value)} required /></Field>
+            </div>
+            <Field label="Amenities"><Input className={inputClass} value={editAmenities} onChange={(event) => setEditAmenities(event.target.value)} placeholder="Wi-Fi, parking, kitchen" /></Field>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 p-3">
+              <input type="checkbox" checked={editIsActive} onChange={(event) => setEditIsActive(event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-800" />
+              <span><span className="block text-sm font-medium text-stone-900">Accept new bookings</span><span className="mt-0.5 block text-xs text-stone-500">Pause the property without deleting its history or calendar connections.</span></span>
+            </label>
+            <DialogFooter className="gap-2 pt-2">
+              <Button type="button" variant="outline" className="rounded-xl" onClick={() => setEditPropertyDialog(false)}>Cancel</Button>
+              <Button type="submit" className="rounded-xl bg-emerald-800 text-white hover:bg-emerald-900" disabled={updateProperty.isPending}>
+                {updateProperty.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save changes
               </Button>
             </DialogFooter>
           </form>
