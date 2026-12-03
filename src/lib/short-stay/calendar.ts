@@ -102,8 +102,10 @@ function isValidDate(value: string): boolean {
 }
 
 function unescapeICalText(value: string): string {
-  return value.replace(/\\\\[nN]/g, '\\n').replace(/\\\\,/g, ',')
-    .replace(/\\\\;/g, ';').replace(/\\\\\\\\/g, '\\\\');
+  return value.replace(/\\\\([nN,;\\\\])/g, (_match, escaped: string) => {
+    if (escaped === 'n' || escaped === 'N') return '\\n';
+    return escaped;
+  });
 }
 
 function extractICalDate(value: string): string {
