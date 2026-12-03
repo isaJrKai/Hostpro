@@ -86,6 +86,15 @@ interface MenuItem {
   isAvailable: boolean
 }
 
+interface EligibleOrder {
+  id: string
+  orderNumber: string
+  createdAt: string
+  items: Array<{ menuItemId: string; name: string; quantity: number }>
+  bill: { billNumber: string; totalAmount: number; paidAt: string | null } | null
+  stampedRuleIds: string[]
+}
+
 interface RuleForm {
   name: string
   description: string
@@ -118,6 +127,7 @@ export default function LoyaltyPage() {
   const [searchedPhone, setSearchedPhone] = useState('')
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false)
   const [ruleForm, setRuleForm] = useState<RuleForm>(emptyRuleForm)
+  const [selectedOrderByRule, setSelectedOrderByRule] = useState<Record<string, string>>({})
 
   const {
     data: rules = [],
@@ -147,10 +157,19 @@ export default function LoyaltyPage() {
     ),
   })
 
+  const { data: eligibleOrders = [], isFetching: eligibleOrdersLoading } = useQuery<EligibleOrder[]>({
+    queryKey: ['loyalty-eligible-orders'],
+    enabled: searchedPhone.length >= 5,
+    queryFn: async () => readJson<EligibleOrder[]>(
+      await apiFetch('/api/loyalty/eligible-orders')
+    ),
+  })
+
   const invalidateLoyalty = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['loyalty-rules'] }),
       queryClient.invalidateQueries({ queryKey: ['loyalty-customer'] }),
+      queryClient.invalidateQueries({ queryKey: ['loyalty-eligible-orders'] }),
     ])
   }
 
@@ -202,17 +221,18 @@ export default function LoyaltyPage() {
   })
 
   const stampCustomer = useMutation({
-    mutationFn: async ({ ruleId, menuItemId }: { ruleId: string; menuItemId: string | null }) =>
+    mutationFn: async ({ ruleId, orderId }: { ruleId: string; orderId: string }) =>
       readJson<CustomerCard>(await apiFetch('/api/loyalty', {
         method: 'POST',
         body: JSON.stringify({
           customerPhone: searchedPhone,
           ruleId,
-          ...(menuItemId ? { menuItemId } : {}),
+          orderId,
         }),
       })),
-    onSuccess: async (card) => {
+    onSuccess: async (card, variables) => {
       toast.success(card.isComplete ? 'Final stamp added. Reward is ready.' : 'Stamp added')
+      setSelectedOrderByRule((current) => ({ ...current, [variables.ruleId]: '' }))
       await invalidateLoyalty()
     },
     onError: (error) => toast.error(error.message || 'Could not add a stamp'),
@@ -363,6 +383,11 @@ export default function LoyaltyPage() {
                   const percent = Math.min(100, Math.round((stamps / rule.requiredStamps) * 100))
                   const stamping = stampCustomer.isPending && stampCustomer.variables?.ruleId === rule.id
                   const redeeming = redeemCustomer.isPending && redeemCustomer.variables === rule.id
+                  const eligibleForRule = eligibleOrders.filter((order) =>
+                    !order.stampedRuleIds.includes(rule.id) &&
+                    (!rule.menuItemId || order.items.some((item) => item.menuItemId === rule.menuItemId))
+                  )
+                  const selectedOrderId = selectedOrderByRule[rule.id] ?? ''
 
                   return (
                     <div key={rule.id} className="rounded-lg border bg-card p-3">
@@ -380,6 +405,32 @@ export default function LoyaltyPage() {
                         <span>{percent}%</span>
                       </div>
                       <Progress value={percent} className="mt-1.5 h-2" />
+                      {!redeemed && !complete && (
+                        <div className="mt-3 space-y-1.5">
+                          <Label className="text-xs">Paid order for this stamp</Label>
+                          <Select
+                            value={selectedOrderId}
+                            onValueChange={(value) => setSelectedOrderByRule((current) => ({ ...current, [rule.id]: value }))}
+                            disabled={eligibleOrdersLoading || eligibleForRule.length === 0 || stampCustomer.isPending}
+                          >
+                            <SelectTrigger className="h-9 text-xs">
+                              <SelectValue placeholder={eligibleOrdersLoading ? 'Checking paid orders…' : 'Choose a completed, paid order'} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {eligibleForRule.map((order) => (
+                                <SelectItem key={order.id} value={order.id}>
+                                  {order.orderNumber} · {order.bill?.billNumber ?? 'Paid bill'} · {Number(order.bill?.totalAmount ?? 0).toLocaleString()}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {eligibleForRule.length === 0 && !eligibleOrdersLoading && (
+                            <p className="text-xs text-muted-foreground">
+                              No unused paid, completed orders qualify for this card yet.
+                            </p>
+                          )}
+                        </div>
+                      )}
                       {card?.isComplete && !card.redeemed ? (
                         <Button
                           className="mt-3 w-full"
@@ -395,8 +446,8 @@ export default function LoyaltyPage() {
                           className="mt-3 w-full"
                           size="sm"
                           variant="secondary"
-                          onClick={() => stampCustomer.mutate({ ruleId: rule.id, menuItemId: rule.menuItemId })}
-                          disabled={redeemed || complete || stampCustomer.isPending}
+                          onClick={() => stampCustomer.mutate({ ruleId: rule.id, orderId: selectedOrderId })}
+                          disabled={redeemed || complete || !selectedOrderId || stampCustomer.isPending}
                         >
                           {stamping ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Stamp className="mr-2 h-4 w-4" />}
                           {card ? 'Add stamp' : 'Start card'}
