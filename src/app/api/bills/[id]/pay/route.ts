@@ -1,65 +1,66 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod/v4'
+import { db } from '@/lib/db'
+import { requireRole } from '@/lib/api-auth'
+
+const paymentSchema = z.object({
+  paymentMethod: z.enum(['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE']),
+  paymentReference: z.string().trim().max(100).optional(),
+}).strict()
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
-  if (response) return response;
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
+  if (response) return response
 
   try {
-    const { id } = await params;
-    const body = await request.json();
-    const { paymentMethod } = body;
-
-    if (!paymentMethod) {
-      return NextResponse.json(
-        { error: 'Payment method is required' },
-        { status: 400 }
-      );
+    const { id } = await params
+    const parsed = paymentSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid payment details', details: parsed.error.issues }, { status: 400 })
     }
 
-    const validMethods = ['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE'];
-    if (!validMethods.includes(paymentMethod)) {
-      return NextResponse.json(
-        { error: `Invalid payment method. Must be one of: ${validMethods.join(', ')}` },
-        { status: 400 }
-      );
+    const { paymentMethod, paymentReference } = parsed.data
+    if (paymentMethod !== 'CASH' && !paymentReference) {
+      return NextResponse.json({ error: 'Enter the payment reference for this method' }, { status: 400 })
     }
 
-    const existingBill = await db.bill.findFirst({ where: { id, businessId: session.businessId } });
-    if (!existingBill) {
-      return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+    const existing = await db.bill.findFirst({
+      where: { id, businessId: session!.businessId },
+      select: { id: true, paymentStatus: true },
+    })
+    if (!existing) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
+    if (existing.paymentStatus === 'PAID') {
+      return NextResponse.json({ error: 'Bill is already paid' }, { status: 409 })
     }
 
-    if (existingBill.paymentStatus === 'PAID') {
-      return NextResponse.json(
-        { error: 'Bill is already paid' },
-        { status: 400 }
-      );
-    }
-
-    const bill = await db.bill.update({
-      where: { id },
+    const updated = await db.bill.updateMany({
+      where: {
+        id,
+        businessId: session!.businessId,
+        paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
+      },
       data: {
         paymentMethod,
+        paymentReference: paymentReference || null,
         paymentStatus: 'PAID',
+        paidAt: new Date(),
+        paidBy: session!.userId ?? session!.staffId ?? null,
       },
-      include: {
-        items: {
-          orderBy: { createdAt: 'asc' },
-        },
-      },
-    });
+    })
+    if (updated.count !== 1) {
+      return NextResponse.json({ error: 'This bill has already been paid or changed' }, { status: 409 })
+    }
 
-    return NextResponse.json(bill);
+    const bill = await db.bill.findFirst({
+      where: { id, businessId: session!.businessId },
+      include: { items: { orderBy: { createdAt: 'asc' } } },
+    })
+    return NextResponse.json(bill)
   } catch (error) {
-    console.error('Error paying bill:', error);
-    return NextResponse.json(
-      { error: 'Failed to pay bill' },
-      { status: 500 }
-    );
+    console.error('Error recording bill payment:', error)
+    return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
   }
 }

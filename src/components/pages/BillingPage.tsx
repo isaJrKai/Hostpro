@@ -41,6 +41,18 @@ export default function BillingPage() {
     queryFn: () => apiFetch('/api/bills').then((r) => r.json()),
   })
 
+  const { data: orders = [] } = useQuery<Array<{ id: string; orderNumber: string; type: string; status: string; totalAmount: number }>>({
+    queryKey: ['orders-for-billing'],
+    queryFn: async () => {
+      const response = await apiFetch('/api/orders?limit=100')
+      if (!response.ok) throw new Error('Could not load orders')
+      return response.json()
+    },
+  })
+  const billableOrders = orders.filter(
+    (order) => order.status !== 'CANCELLED' && !bills.some((bill) => bill.sourceOrder?.id === order.id),
+  )
+
   useEffect(() => {
     if (isError) toast.error('Failed to load billing data')
   }, [isError])
@@ -52,13 +64,44 @@ export default function BillingPage() {
     onError: (e: Error) => toast.error(e.message || 'Payment failed'),
   })
 
+  const createBill = useMutation({
+    mutationFn: async () => {
+      const response = await apiFetch('/api/bills', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: selectedOrderId,
+          guestName: guestName.trim(),
+          discount: Number(discount || 0),
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Could not create bill')
+      return data
+    },
+    onSuccess: () => {
+      toast.success('Bill created from order')
+      setCreateDialog(false)
+      setSelectedOrderId('')
+      setGuestName('')
+      setDiscount('0')
+      queryClient.invalidateQueries({ queryKey: ['bills'] })
+    },
+    onError: (e: Error) => toast.error(e.message || 'Could not create bill'),
+  })
+
   const filtered = statusFilter === 'ALL' ? bills : bills.filter((b) => b.paymentStatus === statusFilter)
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold">Billing & Payments</h2>
-        <p className="text-sm text-muted-foreground">Track payments, view bills, and manage invoices.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Billing & Payments</h2>
+          <p className="text-sm text-muted-foreground">Track payments, view bills, and manage invoices.</p>
+        </div>
+        <Button onClick={() => setCreateDialog(true)} disabled={billableOrders.length === 0}>
+          Create bill from order
+        </Button>
       </div>
       {isLoading ? (
         <Card>
@@ -140,6 +183,40 @@ export default function BillingPage() {
       </Card>
         </>
       )}
+
+      <Dialog open={createDialog} onOpenChange={setCreateDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Create bill from order</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="bill-order">Order</label>
+              <select id="bill-order" value={selectedOrderId} onChange={(event) => setSelectedOrderId(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Select an order</option>
+                {billableOrders.map((order) => (
+                  <option key={order.id} value={order.id}>{order.orderNumber} · {order.type.replace('_', ' ')} · {format(order.totalAmount)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="bill-guest">Guest or customer name</label>
+              <Input id="bill-guest" value={guestName} onChange={(event) => setGuestName(event.target.value)} minLength={2} maxLength={100} placeholder="Guest name" />
+            </div>
+            {['OWNER', 'MANAGER'].includes(session?.role ?? '') && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium" htmlFor="bill-discount">Discount amount ({session?.currency ?? ''})</label>
+                <Input id="bill-discount" type="number" min="0" step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} />
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">HostPro takes line items and prices from the selected venue’s saved order and applies its tax setting. Each order can be billed once.</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCreateDialog(false)}>Cancel</Button>
+              <Button onClick={() => createBill.mutate()} disabled={!selectedOrderId || guestName.trim().length < 2 || !Number.isFinite(Number(discount)) || Number(discount) < 0 || createBill.isPending}>
+                {createBill.isPending ? 'Creating…' : 'Create bill'}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Pay Dialog */}
       <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
