@@ -1,23 +1,31 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { verifyGitHubActionsOidcToken } from '@/lib/short-stay/github-oidc';
 import { syncShortStayCalendarFeed } from '@/lib/short-stay/sync';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-function authorized(request: NextRequest): boolean {
-  const expected = process.env.CRON_SECRET;
+async function authorized(request: NextRequest): Promise<boolean> {
   const received = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-  if (!expected || !received) return false;
-  const left = Buffer.from(expected);
-  const right = Buffer.from(received);
-  return left.length === right.length && timingSafeEqual(left, right);
+  if (!received) return false;
+
+  // Keep existing secret-based callers working while enabling secretless,
+  // repository-scoped GitHub Actions scheduling on the free plan.
+  const expected = process.env.CRON_SECRET;
+  if (expected) {
+    const left = Buffer.from(expected);
+    const right = Buffer.from(received);
+    if (left.length === right.length && timingSafeEqual(left, right)) return true;
+  }
+
+  return verifyGitHubActionsOidcToken(received);
 }
 
 export async function GET(request: NextRequest) {
-  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  if (!await authorized(request)) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
   try {
     const now = new Date();
     const due = await db.shortStayCalendarFeed.findMany({
@@ -47,7 +55,9 @@ export async function GET(request: NextRequest) {
         }
       }
     }
-    return NextResponse.json({ scanned: due.length, synced, failed, skipped, imported, conflicts });
+    return NextResponse.json({ scanned: due.length, synced, failed, skipped, imported, conflicts }, {
+      headers: { 'cache-control': 'no-store' },
+    });
   } catch {
     return NextResponse.json({ error: 'Short-stay calendar worker failed.' }, { status: 500 });
   }
