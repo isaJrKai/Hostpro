@@ -62,6 +62,9 @@ describe('GitHub Actions cron identity', () => {
   test('rejects malformed tokens and invalid signatures', async () => {
     expect(await verifyGitHubActionsOidcToken('not-a-jwt')).toBe(false);
     const token = createToken();
-    expect(await verifyGitHubActionsOidcToken(`${token.slice(0, -2)}xx`)).toBe(false);
+    const parts = token.split('.');
+    const replacement = parts[2][0] === 'A' ? 'B' : 'A';
+    parts[2] = replacement + parts[2].slice(1);
+    expect(await verifyGitHubActionsOidcToken(parts.join('.'))).toBe(false);
   });
 });
