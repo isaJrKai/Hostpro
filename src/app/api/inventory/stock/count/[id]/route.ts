@@ -81,43 +81,34 @@ export async function PUT(
     }
 
     // If completing the stock count, process adjustments
+    // If completing the stock count, process adjustments atomically and only once.
     if (status === 'COMPLETED') {
       updateData.completedAt = new Date()
       updateData.completedBy = session.userId || session.staffId || null
 
-      // Fetch all lines with variance that need adjustment
       const lines = await db.stockCountLine.findMany({
         where: {
           countId: id,
-          countedQty: { gt: 0 },
           variance: { not: 0 },
+          item: { businessId: session.businessId },
         },
         include: { item: true },
       })
 
-      // Process in a transaction
       const updatedCount = await db.$transaction(async (tx) => {
-        // Update the stock count
-        await tx.stockCount.update({
-          where: { id },
+        const transitioned = await tx.stockCount.updateMany({
+          where: { id, businessId: session.businessId, status: 'IN_PROGRESS' },
           data: updateData as { notes?: string | null; status: string; completedAt: Date; completedBy: string | null },
         })
+        if (transitioned.count !== 1) return null
 
-        // Create stock movements and update stock levels for variance lines
         for (const line of lines) {
-          // Find or create StockLevel
-          const stockLevel = await tx.stockLevel.findUnique({
+          await tx.stockLevel.upsert({
             where: { itemId_locationId: { itemId: line.itemId, locationId: existing.locationId } },
+            create: { itemId: line.itemId, locationId: existing.locationId, quantity: line.countedQty },
+            update: { quantity: line.countedQty },
           })
 
-          if (stockLevel) {
-            await tx.stockLevel.update({
-              where: { itemId_locationId: { itemId: line.itemId, locationId: existing.locationId } },
-              data: { quantity: line.countedQty },
-            })
-          }
-
-          // Create COUNT_ADJUSTMENT movement
           await tx.stockMovement.create({
             data: {
               businessId: session.businessId,
@@ -138,36 +129,32 @@ export async function PUT(
           where: { id, businessId: session.businessId },
           include: {
             lines: {
-              include: {
-                item: {
-                  select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } },
-                },
-              },
+              include: { item: { select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } } } },
               orderBy: { createdAt: 'asc' },
             },
           },
         })
       })
 
+      if (!updatedCount) return NextResponse.json({ error: 'Stock count was already changed or completed' }, { status: 409 })
       return NextResponse.json(updatedCount)
     }
 
     // Simple update (no status change to COMPLETED)
-    const updatedCount = await db.stockCount.update({
-      where: { id },
+    const updated = await db.stockCount.updateMany({
+      where: { id, businessId: session.businessId, status: existing.status },
       data: updateData,
+    })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Stock count changed. Reload and try again.' }, { status: 409 })
+    const updatedCount = await db.stockCount.findFirst({
+      where: { id, businessId: session.businessId },
       include: {
         lines: {
-          include: {
-            item: {
-              select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } },
-            },
-          },
+          include: { item: { select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } } } },
           orderBy: { createdAt: 'asc' },
         },
       },
     })
-
     return NextResponse.json(updatedCount)
   } catch (error) {
     return NextResponse.json({ error: 'Failed to update stock count' }, { status: 500 })
@@ -198,10 +185,10 @@ export async function DELETE(
       )
     }
 
-    await db.stockCount.delete({
-      where: { id },
+    const deleted = await db.stockCount.deleteMany({
+      where: { id, businessId: session.businessId, status: 'DRAFT' },
     })
-
+    if (deleted.count !== 1) return NextResponse.json({ error: 'Stock count changed and can no longer be deleted' }, { status: 409 })
     return NextResponse.json({ success: true })
   } catch (error) {
     return NextResponse.json({ error: 'Failed to delete stock count' }, { status: 500 })
