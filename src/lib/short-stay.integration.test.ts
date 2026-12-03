@@ -6,6 +6,8 @@ import { createBusinessSession } from './auth';
 import { GET as listProperties, POST as createProperty } from '../app/api/short-stays/properties/route';
 import { POST as createReservation } from '../app/api/short-stays/reservations/route';
 import { PATCH as updateReservation } from '../app/api/short-stays/reservations/[reservationId]/route';
+import { POST as createExportToken } from '../app/api/short-stays/properties/[propertyId]/export-token/route';
+import { GET as getPublicCalendar } from '../app/api/public/short-stay-calendar/[token]/route';
 
 const databaseTest = process.env.RUN_DATABASE_INTEGRATION_TESTS === '1' ? test : test.skip;
 
@@ -183,6 +185,8 @@ databaseTest('short-stay properties are tenant-isolated and simultaneous overlap
       businessId: businessA.id,
       propertyId: localProperty.id,
       guestName: 'Direct database stay',
+      guestEmail: 'private-guest@example.invalid',
+      notes: 'PRIVATE INTERNAL NOTE - NEVER EXPORTED',
       checkIn: new Date('2027-05-01T00:00:00.000Z'),
       checkOut: new Date('2027-05-04T00:00:00.000Z'),
       nightlyRate: 100,
@@ -192,6 +196,34 @@ databaseTest('short-stay properties are tenant-isolated and simultaneous overlap
       source: 'HOSTPRO',
     };
     await db.shortStayReservation.create({ data: directStayData });
+
+    const exportTokenResponse = await createExportToken(apiRequest(
+      'http://localhost/api/short-stays/properties/' + localProperty.id + '/export-token',
+      session.token,
+      'POST',
+      { label: 'Privacy integration calendar' },
+    ), { params: Promise.resolve({ propertyId: localProperty.id }) });
+    expect(exportTokenResponse.status).toBe(201);
+    const exportToken = await exportTokenResponse.json() as { token: string; calendarUrl: string };
+    const publicCalendarResponse = await getPublicCalendar(
+      new NextRequest(exportToken.calendarUrl),
+      { params: Promise.resolve({ token: exportToken.token }) },
+    );
+    expect(publicCalendarResponse.status).toBe(200);
+    const exportedCalendar = await publicCalendarResponse.text();
+    expect(exportedCalendar).toContain('SUMMARY:Unavailable');
+    expect(exportedCalendar).not.toContain('Direct database stay');
+    expect(exportedCalendar).not.toContain('private-guest@example.invalid');
+    expect(exportedCalendar).not.toContain('PRIVATE INTERNAL NOTE');
+
+    const foreignTokenResponse = await createExportToken(apiRequest(
+      'http://localhost/api/short-stays/properties/' + foreignProperty.id + '/export-token',
+      session.token,
+      'POST',
+      {},
+    ), { params: Promise.resolve({ propertyId: foreignProperty.id }) });
+    expect(foreignTokenResponse.status).toBe(404);
+
     let duplicateDirectWriteRejected = false;
     try {
       await db.shortStayReservation.create({
