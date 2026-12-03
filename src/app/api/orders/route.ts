@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     if (context.isPublic) {
       const ip = getClientIp(request)
-      if (!checkRateLimit(`public-order:${ip}`, 20, 15 * 60 * 1000)) {
+      if (!(await checkRateLimit(`public-order:${ip}`, 20, 15 * 60 * 1000))) {
         return NextResponse.json(
           { error: 'Too many orders from this connection. Please try again later.' },
           { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(15 * 60 * 1000)) } },
