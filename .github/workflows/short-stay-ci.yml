@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "src/lib/short-stay/**"
+      - "src/components/pages/ShortStaysPage.tsx"
+      - "src/components/layout/AppSidebar.tsx"
+      - "src/components/workspaces/SidebarWorkspace.tsx"
+      - "src/store/navigation.ts"
+      - "src/lib/business-types.ts"
+      - "src/lib/role-permissions.ts"
       - "src/app/api/short-stays/**"
       - "src/app/api/public/short-stay-calendar/**"
       - "src/app/api/cron/short-stay-sync/**"
@@ -21,6 +27,12 @@ on:
     branches: [feat/short-stay-calendar-foundation]
     paths:
       - "src/lib/short-stay/**"
+      - "src/components/pages/ShortStaysPage.tsx"
+      - "src/components/layout/AppSidebar.tsx"
+      - "src/components/workspaces/SidebarWorkspace.tsx"
+      - "src/store/navigation.ts"
+      - "src/lib/business-types.ts"
+      - "src/lib/role-permissions.ts"
       - "src/app/api/short-stays/**"
       - "src/app/api/public/short-stay-calendar/**"
       - "src/app/api/cron/short-stay-sync/**"
