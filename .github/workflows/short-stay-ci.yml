@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "src/lib/short-stay/**"
+      - "src/lib/short-stay.integration.test.ts"
       - "src/types/bun-test.d.ts"
       - "src/components/pages/ShortStaysPage.tsx"
       - "src/components/layout/AppSidebar.tsx"
@@ -28,6 +29,7 @@ on:
     branches: [feat/short-stay-calendar-foundation]
     paths:
       - "src/lib/short-stay/**"
+      - "src/lib/short-stay.integration.test.ts"
       - "src/types/bun-test.d.ts"
       - "src/components/pages/ShortStaysPage.tsx"
       - "src/components/layout/AppSidebar.tsx"
