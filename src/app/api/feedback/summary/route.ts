@@ -1,9 +1,14 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/api-auth'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { session, response } = await requireAuth(request)
+    if (response) return response
+
     const allFeedback = await db.customerFeedback.findMany({
+      where: { businessId: session!.businessId },
       orderBy: { createdAt: 'desc' },
     })
 
