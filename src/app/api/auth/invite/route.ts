@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { hashPassword } from '@/lib/auth'
 import { requireRole } from '@/lib/api-auth'
 import { z } from 'zod/v4'
+import { checkRateLimit, formatRateLimitRetryAfter } from '@/lib/rate-limit'
 
 const inviteSchema = z.object({
   name: z.string().min(2).max(100),
@@ -15,8 +16,14 @@ export async function POST(request: NextRequest) {
   try {
     const { session, response } = await requireRole(request, ['OWNER'])
     if (response) return response
+    if (!(await checkRateLimit(`invite:${session.userId}`, 10, 60 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: 'Too many invitations. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(60 * 60 * 1000)) } },
+      )
+    }
 
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
     const parsed = inviteSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 })
