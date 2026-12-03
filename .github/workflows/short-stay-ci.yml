@@ -5,7 +5,14 @@ on:
     branches: [main]
     paths:
       - "src/lib/short-stay/**"
+      - "src/app/api/short-stays/**"
+      - "src/app/api/public/short-stay-calendar/**"
+      - "src/app/api/cron/short-stay-sync/**"
+      - "src/app/api/rooms/reservations/route.ts"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
       - "docs/SHORT_STAY_CALENDAR_ADAPTATION.md"
+      - "docs/SHORT_STAY_OPERATIONS.md"
       - "THIRD_PARTY_NOTICES.md"
       - "bun.lock"
       - "package.json"
@@ -27,11 +34,15 @@ jobs:
   calendar-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - run: bun test src/lib/short-stay/calendar.test.ts
+      - run: bun run db:generate
+      - run: bunx prisma validate
+      - run: bun test src/lib/short-stay
       - run: bunx tsc --noEmit
