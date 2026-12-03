@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { validateSession } from '@/lib/auth'
+import { resolveRequestSession } from '@/lib/session-cookie'
 import { db } from '@/lib/db'
 
 export async function getSession(req: NextRequest) {
