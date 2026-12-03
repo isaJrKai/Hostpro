@@ -159,12 +159,12 @@ export function OnboardingWizard() {
   const isFirstStep = safeStep === 0
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+    <div className="min-h-screen flex flex-col bg-background">
       <div className="flex-shrink-0 border-b bg-background/80 backdrop-blur-sm">
         <div className="max-w-2xl mx-auto px-4 py-4 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Wine className="h-4 w-4" />
               </div>
               <span className="font-bold text-lg tracking-tight">HostPro</span>
@@ -185,7 +185,7 @@ export function OnboardingWizard() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 style={{
-                  backgroundColor: i <= step ? 'var(--color-amber-500)' : 'var(--color-muted)',
+                  backgroundColor: i <= step ? 'var(--primary)' : 'var(--color-muted)',
                 }}
               />
             ))}
@@ -233,7 +233,7 @@ export function OnboardingWizard() {
               <Button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="gap-2 bg-amber-500 hover:bg-amber-600 text-white min-w-[180px]"
+                className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground min-w-[180px]"
               >
                 {isSubmitting ? (
                   <>

@@ -73,14 +73,14 @@ export function CustomerMenu() {
   if (!venue) return null
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col pb-24">
+    <div className="min-h-screen bg-background flex flex-col pb-24">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-amber-500">
+      <header className="sticky top-0 z-20 bg-primary">
         <div className="flex items-center h-14 px-4 max-w-2xl mx-auto w-full">
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 -ml-2 shrink-0 text-white hover:bg-amber-600"
+            className="h-10 w-10 -ml-2 shrink-0 text-white hover:bg-primary/90"
             onClick={() => setStep('landing')}
           >
             <ArrowLeft className="h-5 w-5" />
@@ -99,8 +99,8 @@ export function CustomerMenu() {
               onClick={() => setActiveTab(tab.type)}
               className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === tab.type
-                  ? 'bg-red-500 text-white'
-                  : 'bg-amber-50 text-gray-700 hover:bg-amber-100'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
               }`}
             >
               {tab.icon}
@@ -112,7 +112,7 @@ export function CustomerMenu() {
         {isLoading && (
           <div className="grid grid-cols-2 gap-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl overflow-hidden shadow-sm">
+              <div key={i} className="bg-card rounded-2xl overflow-hidden shadow-sm">
                 <Skeleton className="h-28 w-full" />
                 <div className="p-3 space-y-2">
                   <Skeleton className="h-4 w-3/4" />
@@ -126,8 +126,8 @@ export function CustomerMenu() {
 
         {isError && (
           <div className="text-center py-12">
-            <UtensilsCrossed className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-400">Could not load the menu. Please try again.</p>
+            <UtensilsCrossed className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+            <p className="text-muted-foreground">Could not load the menu. Please try again.</p>
             <Button
               variant="outline"
               onClick={() => window.location.reload()}
@@ -142,16 +142,16 @@ export function CustomerMenu() {
           <div className="grid grid-cols-2 gap-3">
             {(tabItems.get(activeTab) ?? []).length === 0 ? (
               <div className="col-span-2 text-center py-12">
-                <UtensilsCrossed className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-400">No items in this category</p>
+                <UtensilsCrossed className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                <p className="text-muted-foreground">No items in this category</p>
               </div>
             ) : (
               (tabItems.get(activeTab) ?? []).map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100"
+                  className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border"
                 >
-                  <div className="relative h-28 bg-gray-100">
+                  <div className="relative h-28 bg-muted">
                     {item.image ? (
                       <img
                         src={item.image}
@@ -159,25 +159,25 @@ export function CustomerMenu() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="h-full w-full flex items-center justify-center bg-amber-50">
-                        <ImageOff className="h-6 w-6 text-amber-300" />
+                      <div className="h-full w-full flex items-center justify-center bg-secondary">
+                        <ImageOff className="h-6 w-6 text-hospitality-brass" />
                       </div>
                     )}
                     {item.prepTime > 0 && (
-                      <span className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="absolute bottom-2 left-2 bg-card/90 backdrop-blur-sm rounded-full px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                         {item.prepTime}m
                       </span>
                     )}
                   </div>
                   <div className="p-3 flex flex-col gap-2">
-                    <p className="text-sm font-semibold text-gray-800 truncate">{item.name}</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
                     {item.description && (
-                      <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     )}
                     <div className="flex items-center justify-between mt-auto">
-                      <p className="text-sm font-bold text-red-500">
+                      <p className="text-sm font-bold text-hospitality-copper">
                         {format(item.price)}
                       </p>
                       <Button
@@ -190,7 +190,7 @@ export function CustomerMenu() {
                             image: item.image,
                           })
                         }
-                        className="h-8 px-3 rounded-lg bg-red-500 hover:bg-red-600 text-white text-sm font-medium cursor-pointer"
+                        className="h-8 px-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </Button>
@@ -209,7 +209,7 @@ export function CustomerMenu() {
           <div className="max-w-2xl mx-auto">
             <Button
               onClick={() => setStep('cart')}
-              className="w-full h-12 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-semibold cursor-pointer justify-between px-5"
+              className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/90 text-white font-semibold cursor-pointer justify-between px-5"
             >
               <div className="flex items-center gap-2">
                 <ShoppingCart className="h-5 w-5" />

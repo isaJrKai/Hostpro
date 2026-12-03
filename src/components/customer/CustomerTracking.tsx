@@ -86,8 +86,8 @@ const STATUS_CONFIG: Record<string, {
     title: 'Order Cancelled',
     message: 'This order was cancelled.',
     icon: <Info className="h-10 w-10" />,
-    iconColor: 'text-gray-500',
-    bg: 'bg-gray-50 border-gray-200',
+    iconColor: 'text-muted-foreground',
+    bg: 'bg-background border-gray-200',
   },
 }
 
@@ -134,8 +134,8 @@ export function CustomerTracking() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col pb-20">
-        <header className="sticky top-0 z-20 bg-amber-500">
+      <div className="min-h-screen bg-background flex flex-col pb-20">
+        <header className="sticky top-0 z-20 bg-primary">
           <div className="flex items-center h-14 px-4 max-w-lg mx-auto w-full">
             <h1 className="text-lg font-bold text-white">Your Order</h1>
           </div>
@@ -148,9 +148,9 @@ export function CustomerTracking() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col pb-6">
+    <div className="min-h-screen bg-background flex flex-col pb-6">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-amber-500">
+      <header className="sticky top-0 z-20 bg-primary">
         <div className="flex items-center h-14 px-4 max-w-lg mx-auto w-full">
           <h1 className="text-lg font-bold text-white">Your Order</h1>
         </div>
@@ -159,8 +159,8 @@ export function CustomerTracking() {
       <main className="flex-1 max-w-lg mx-auto w-full px-4 py-6 space-y-5">
         {/* Order number */}
         <div className="text-center">
-          <p className="text-sm text-gray-400">Order</p>
-          <p className="text-3xl font-bold tracking-tight text-gray-800">{order.orderNumber}</p>
+          <p className="text-sm text-muted-foreground">Order</p>
+          <p className="text-3xl font-bold tracking-tight text-foreground">{order.orderNumber}</p>
         </div>
 
         {/* Status card */}
@@ -175,8 +175,8 @@ export function CustomerTracking() {
             <div className={config.iconColor}>
               {config.icon}
             </div>
-            <h2 className="text-xl font-bold text-gray-800">{config.title}</h2>
-            <p className="text-sm text-gray-500 max-w-xs">{config.message}</p>
+            <h2 className="text-xl font-bold text-foreground">{config.title}</h2>
+            <p className="text-sm text-muted-foreground max-w-xs">{config.message}</p>
             {isDelayed && config.delayedMessage && (
               <div className="flex items-center gap-2 mt-1 text-sm text-amber-600">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -187,26 +187,26 @@ export function CustomerTracking() {
         </motion.div>
 
         {/* Order items summary */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
           <div className="px-4 py-3">
-            <h3 className="text-sm font-bold text-gray-800">Order Summary</h3>
+            <h3 className="text-sm font-bold text-foreground">Order Summary</h3>
           </div>
           <div className="px-4 pb-3 space-y-3">
             {order.items.map((item, idx) => (
               <div key={idx} className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">
-                  <span className="text-gray-400">{item.quantity}x</span>{' '}
+                <span className="text-sm text-muted-foreground">
+                  <span className="text-muted-foreground">{item.quantity}x</span>{' '}
                   {item.name}
                 </span>
-                <span className="text-sm font-medium text-gray-800">
+                <span className="text-sm font-medium text-foreground">
                   {format(item.price * item.quantity)}
                 </span>
               </div>
             ))}
             <Separator />
             <div className="flex items-center justify-between pt-1">
-              <span className="font-bold text-gray-800">Total</span>
-              <span className="text-xl font-bold text-red-500">
+              <span className="font-bold text-foreground">Total</span>
+              <span className="text-xl font-bold text-primary">
                 {format(order.totalAmount)}
               </span>
             </div>
@@ -220,7 +220,7 @@ export function CustomerTracking() {
               reset()
               setStep('menu')
             }}
-            className="w-full h-12 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-bold cursor-pointer"
+            className="w-full h-12 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold cursor-pointer"
           >
             <RotateCcw className="h-4 w-4 mr-2" />
             Place Another Order
@@ -228,7 +228,7 @@ export function CustomerTracking() {
           <Button
             variant="outline"
             onClick={() => setStep('landing')}
-            className="w-full h-11 rounded-2xl border-amber-200 text-amber-700 font-medium cursor-pointer"
+            className="w-full h-11 rounded-2xl border-border text-hospitality-brass font-medium cursor-pointer"
           >
             Back to Home
           </Button>
