@@ -2,23 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { hashPin } from '@/lib/auth'
 import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
 
 export async function PUT(request: NextRequest) {
   try {
     const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
-    const body = await request.json()
-    const { staffId, pin } = body
-
-    if (!staffId || !pin) {
-      return NextResponse.json({ error: 'Staff ID and PIN are required' }, { status: 400 })
+    const parsed = z.object({
+      staffId: z.string().min(1).max(64),
+      pin: z.string().regex(/^[0-9]{6}$/),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Staff ID and a new 6-digit PIN are required' }, { status: 400 })
     }
-
-    if (!/^\d{4,6}$/.test(pin)) {
-      return NextResponse.json({ error: 'PIN must be 4-6 digits' }, { status: 400 })
-    }
-
+    const { staffId, pin } = parsed.data
     // Verify staff belongs to this business
     const staff = await db.staff.findFirst({
       where: { id: staffId, businessId: session.businessId },
@@ -30,10 +28,11 @@ export async function PUT(request: NextRequest) {
 
     const pinHash = hashPin(pin)
 
-    await db.staff.update({
-      where: { id: staffId },
+    const updated = await db.staff.updateMany({
+      where: { id: staffId, businessId: session.businessId },
       data: { pinHash },
     })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Staff member changed. Reload and try again.' }, { status: 409 })
 
     return NextResponse.json({ success: true, staffCode: staff.staffCode })
   } catch (error) {
