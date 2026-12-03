@@ -166,6 +166,15 @@ model Session {
   @@index([businessId])
 }
 
+model RateLimitBucket {
+  key             String   @id
+  count           Int      @default(0)
+  windowStartedAt DateTime
+  expiresAt       DateTime
+
+  @@index([expiresAt])
+}
+
 model Staff {
   id             String      @id @default(cuid())
   name           String

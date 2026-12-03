@@ -54,6 +54,9 @@ jobs:
       - name: Apply schema to disposable CI database
         run: bunx prisma db push --skip-generate
 
+      - name: Security and rate-limit tests
+        run: bun run test
+
       - name: Lint
         run: bun run lint
 

@@ -27,7 +27,9 @@ export async function POST(request: NextRequest) {
     const ipKey = `business-login:ip:${clientIp}`
     const emailKey = `business-login:email:${normalizedEmail}`
 
-    if (!checkRateLimit(ipKey, 10, 15 * 60 * 1000) || !checkRateLimit(emailKey, 5, 15 * 60 * 1000)) {
+    const ipAllowed = await checkRateLimit(ipKey, 10, 15 * 60 * 1000)
+    const emailAllowed = await checkRateLimit(emailKey, 5, 15 * 60 * 1000)
+    if (!ipAllowed || !emailAllowed) {
       return NextResponse.json(
         {
           error: 'Too many login attempts. Please wait a few minutes and try again.',

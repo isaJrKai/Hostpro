@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { verifyPin, createStaffSession } from '@/lib/auth'
+import { verifyPin, hashPin, needsPinRehash, createStaffSession } from '@/lib/auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
 
@@ -30,7 +30,9 @@ export async function POST(request: NextRequest) {
     const ipKey = `staff-login:ip:${clientIp}`
     const identityKey = `staff-login:business:${normalizedVenueCode}:${normalizedIdentifier}`
 
-    if (!checkRateLimit(ipKey, 20, 15 * 60 * 1000) || !checkRateLimit(identityKey, 8, 15 * 60 * 1000)) {
+    const ipAllowed = await checkRateLimit(ipKey, 20, 15 * 60 * 1000)
+    const identityAllowed = await checkRateLimit(identityKey, 8, 15 * 60 * 1000)
+    if (!ipAllowed || !identityAllowed) {
       return NextResponse.json(
         {
           error: 'Too many staff login attempts. Please wait a few minutes and try again.',
@@ -66,6 +68,13 @@ export async function POST(request: NextRequest) {
     const valid = verifyPin(pin, staff.pinHash)
     if (!valid) {
       return NextResponse.json({ error: 'Invalid PIN' }, { status: 401 })
+    }
+
+    if (needsPinRehash(staff.pinHash)) {
+      await db.staff.updateMany({
+        where: { id: staff.id, pinHash: staff.pinHash },
+        data: { pinHash: hashPin(pin) },
+      })
     }
 
     const session = await createStaffSession({
