@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(reservation, { status: 201 });
   } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && ['P2004', 'P2010'].includes(String(error.code))) {
+    if (error && typeof error === 'object' && 'code' in error && ['P2004', 'P2010', 'P2034'].includes(String(error.code))) {
       return NextResponse.json({ error: 'Those dates overlap an existing reservation or imported calendar block.' }, { status: 409 });
     }
     return NextResponse.json({ error: 'Unable to create short-stay reservation.' }, { status: 500 });
