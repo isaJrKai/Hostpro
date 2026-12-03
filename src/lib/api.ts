@@ -7,7 +7,7 @@ import { useAuth } from '@/store/auth'
 export function getAuthHeaders(): Record<string, string> | null {
   const session = useAuth.getState().session
   if (!session) return null
-  return { Authorization: `Bearer ${session.token}` }
+  return session.token ? { Authorization: `Bearer ${session.token}` } : {}
 }
 
 /**
