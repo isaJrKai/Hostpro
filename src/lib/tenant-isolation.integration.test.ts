@@ -10,6 +10,7 @@ import { POST as createStockCount } from '../app/api/inventory/stock/count/route
 import { PUT as updateStockCountLines } from '../app/api/inventory/stock/count/[id]/lines/route'
 import { POST as switchVenue } from '../app/api/venues/switch/route'
 import { PUT as setStaffPin } from '../app/api/staff/set-pin/route'
+import { POST as stampLoyalty } from '../app/api/loyalty/route'
 
 const databaseTest = process.env.DATABASE_URL ? test : test.skip
 
@@ -339,5 +340,182 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
     if (userId) await db.user.deleteMany({ where: { id: userId } })
     if (businessId) await db.business.deleteMany({ where: { id: businessId } })
     if (organizationId) await db.organization.deleteMany({ where: { id: organizationId } })
+  }
+})
+
+
+databaseTest('loyalty stamps require one completed paid order in the active venue and reject replay', async () => {
+  const suffix = randomBytes(8).toString('hex')
+  const organizationIds: string[] = []
+  const businessIds: string[] = []
+  const userIds: string[] = []
+  let rateLimitPrefix: string | null = null
+
+  try {
+    const organizationA = await db.organization.create({ data: { name: 'Loyalty Test A ' + suffix } })
+    const organizationB = await db.organization.create({ data: { name: 'Loyalty Test B ' + suffix } })
+    organizationIds.push(organizationA.id, organizationB.id)
+
+    const businessA = await db.business.create({
+      data: {
+        organizationId: organizationA.id,
+        name: 'Loyalty Venue A',
+        type: 'RESTAURANT',
+        venueCode: 'F' + suffix.slice(0, 5).toUpperCase(),
+        onboardingComplete: true,
+      },
+    })
+    const businessB = await db.business.create({
+      data: {
+        organizationId: organizationB.id,
+        name: 'Loyalty Venue B',
+        type: 'RESTAURANT',
+        venueCode: 'G' + suffix.slice(0, 5).toUpperCase(),
+        onboardingComplete: true,
+      },
+    })
+    businessIds.push(businessA.id, businessB.id)
+
+    const user = await db.user.create({
+      data: {
+        email: 'loyalty-test-' + suffix + '@example.invalid',
+        passwordHash: 'test-only-not-a-real-password-hash',
+        name: 'Loyalty Test Owner',
+        role: 'OWNER',
+        businessId: businessA.id,
+        businessMemberships: {
+          create: { businessId: businessA.id, role: 'OWNER', isActive: true },
+        },
+      },
+    })
+    userIds.push(user.id)
+
+    const session = await createBusinessSession({
+      id: user.id,
+      role: 'OWNER',
+      name: user.name,
+      businessId: businessA.id,
+    })
+    const headers = {
+      authorization: 'Bearer ' + session.token,
+      'content-type': 'application/json',
+    }
+
+    const rule = await db.loyaltyRule.create({
+      data: {
+        businessId: businessA.id,
+        name: 'Paid order stamp',
+        requiredStamps: 3,
+        rewardItemName: 'Test reward',
+        isActive: true,
+      },
+    })
+
+    const paidOrder = await db.order.create({
+      data: {
+        businessId: businessA.id,
+        orderNumber: 'LPA-' + suffix.slice(0, 8),
+        type: 'DINE_IN',
+        status: 'COMPLETED',
+        totalAmount: 100,
+        bill: {
+          create: {
+            billNumber: 'LPB-' + suffix.slice(0, 8),
+            guestName: 'Test guest',
+            businessId: businessA.id,
+            paymentStatus: 'PAID',
+            paidAt: new Date(),
+          },
+        },
+      },
+    })
+
+    const unpaidOrder = await db.order.create({
+      data: {
+        businessId: businessA.id,
+        orderNumber: 'LUA-' + suffix.slice(0, 8),
+        type: 'DINE_IN',
+        status: 'COMPLETED',
+        totalAmount: 100,
+        bill: {
+          create: {
+            billNumber: 'LUB-' + suffix.slice(0, 8),
+            guestName: 'Test guest',
+            businessId: businessA.id,
+            paymentStatus: 'UNPAID',
+          },
+        },
+      },
+    })
+
+    const foreignPaidOrder = await db.order.create({
+      data: {
+        businessId: businessB.id,
+        orderNumber: 'LFA-' + suffix.slice(0, 8),
+        type: 'DINE_IN',
+        status: 'COMPLETED',
+        totalAmount: 100,
+        bill: {
+          create: {
+            billNumber: 'LFB-' + suffix.slice(0, 8),
+            guestName: 'Test guest',
+            businessId: businessB.id,
+            paymentStatus: 'PAID',
+            paidAt: new Date(),
+          },
+        },
+      },
+    })
+
+    rateLimitPrefix = `loyalty-stamp:${businessA.id}:${user.id}:`
+
+    const stamp = (orderId: string, customerPhone: string) => stampLoyalty(
+      new NextRequest('http://localhost/api/loyalty', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ customerPhone, ruleId: rule.id, orderId }),
+      })
+    )
+
+    const unpaidResponse = await stamp(unpaidOrder.id, '+256700000001')
+    expect(unpaidResponse.status).toBe(409)
+
+    const crossVenueResponse = await stamp(foreignPaidOrder.id, '+256700000001')
+    expect(crossVenueResponse.status).toBe(409)
+
+    const validResponse = await stamp(paidOrder.id, '+256700000001')
+    expect(validResponse.status).toBe(200)
+    const validBody = await validResponse.json()
+    expect(validBody.stampsCount).toBe(1)
+    expect(validBody.isComplete).toBe(false)
+
+    const sameCustomerReplay = await stamp(paidOrder.id, '+256700000001')
+    expect(sameCustomerReplay.status).toBe(409)
+
+    const differentCustomerReplay = await stamp(paidOrder.id, '+256700000002')
+    expect(differentCustomerReplay.status).toBe(409)
+
+    const ledger = await db.loyaltyStamp.findMany({
+      where: { businessId: businessA.id, orderId: paidOrder.id, ruleId: rule.id },
+    })
+    expect(ledger).toHaveLength(1)
+    expect(ledger[0].stampedBy).toBe(user.id)
+  } finally {
+    if (businessIds.length) {
+      await db.loyaltyStamp.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.customerLoyalty.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.loyaltyRule.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.bill.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.orderItem.deleteMany({ where: { order: { businessId: { in: businessIds } } } })
+      await db.order.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.session.deleteMany({ where: { businessId: { in: businessIds } } })
+      await db.businessMembership.deleteMany({ where: { businessId: { in: businessIds } } })
+    }
+    if (rateLimitPrefix) {
+      await db.rateLimitBucket.deleteMany({ where: { key: { startsWith: rateLimitPrefix } } })
+    }
+    if (userIds.length) await db.user.deleteMany({ where: { id: { in: userIds } } })
+    if (businessIds.length) await db.business.deleteMany({ where: { id: { in: businessIds } } })
+    if (organizationIds.length) await db.organization.deleteMany({ where: { id: { in: organizationIds } } })
   }
 })
