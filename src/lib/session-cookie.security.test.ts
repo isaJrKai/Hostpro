@@ -3,6 +3,7 @@ import {
   SESSION_COOKIE_NAME,
   clearSessionCookie,
   clientSafeSession,
+  hasValidSessionOrigin,
   withSessionCookie,
 } from './session-cookie'
 import type { SessionData } from './auth'
@@ -34,6 +35,32 @@ describe('HttpOnly session cookies', () => {
     expect(cookie?.httpOnly).toBe(true)
     expect(cookie?.sameSite).toBe('lax')
     expect(cookie?.path).toBe('/')
+  })
+
+  test('same-origin browser writes are accepted', () => {
+    const request = new NextRequest('https://hostpro.example/api/orders', {
+      method: 'POST',
+      headers: { origin: 'https://hostpro.example' },
+    })
+    expect(hasValidSessionOrigin(request)).toBe(true)
+  })
+
+  test('cross-origin browser writes are rejected even when same-site', () => {
+    const request = new NextRequest('https://hostpro.example/api/orders', {
+      method: 'POST',
+      headers: { origin: 'https://another-preview.vercel.app' },
+    })
+    expect(hasValidSessionOrigin(request)).toBe(false)
+  })
+
+  test('cookie-authenticated writes without an Origin header are rejected', () => {
+    const request = new NextRequest('https://hostpro.example/api/orders', { method: 'POST' })
+    expect(hasValidSessionOrigin(request)).toBe(false)
+  })
+
+  test('safe reads do not require an Origin header', () => {
+    const request = new NextRequest('https://hostpro.example/api/orders', { method: 'GET' })
+    expect(hasValidSessionOrigin(request)).toBe(true)
   })
 
   test('logout expires the session cookie', () => {
