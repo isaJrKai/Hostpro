@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAuth, requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
+
+const updateRoomSchema = z.object({
+  number: z.string().trim().min(1).max(30).optional(),
+  floor: z.number().int().min(-2).max(200).optional(),
+  typeId: z.string().min(1).max(64).optional(),
+  status: z.enum(['AVAILABLE', 'OCCUPIED', 'MAINTENANCE', 'OUT_OF_SERVICE']).optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, { message: 'At least one room field is required' });
 
 export async function GET(
   request: NextRequest,
@@ -49,8 +57,11 @@ export async function PUT(
 
   try {
     const { id } = await params;
-    const body = await request.json();
-    const { number, floor, typeId, status } = body;
+    const parsed = updateRoomSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid room details', details: parsed.error.issues }, { status: 400 });
+    }
+    const { number, floor, typeId, status } = parsed.data;
 
     const existingRoom = await db.room.findFirst({ where: { id, businessId: session!.businessId } });
     if (!existingRoom) {
@@ -77,16 +88,18 @@ export async function PUT(
       }
     }
 
-    const room = await db.room.update({
-      where: { id },
-      data: {
-        ...(number && { number }),
-        ...(floor !== undefined && { floor }),
-        ...(typeId && { typeId }),
-        ...(status && { status }),
-      },
+    const updated = await db.room.updateMany({
+      where: { id, businessId: session!.businessId },
+      data: parsed.data,
+    });
+    if (updated.count !== 1) {
+      return NextResponse.json({ error: 'Room changed while you were editing it. Reload and try again.' }, { status: 409 });
+    }
+    const room = await db.room.findFirst({
+      where: { id, businessId: session!.businessId },
       include: { type: true },
     });
+    if (!room) return NextResponse.json({ error: 'Room not found' }, { status: 404 });
 
     return NextResponse.json(room);
   } catch (error) {
@@ -119,7 +132,14 @@ export async function DELETE(
       );
     }
 
-    await db.room.delete({ where: { id } });
+    const deleted = await db.room.deleteMany({
+      where: { id, businessId: session!.businessId, status: { not: 'OCCUPIED' } },
+    });
+    if (deleted.count !== 1) {
+      const current = await db.room.findFirst({ where: { id, businessId: session!.businessId }, select: { id: true, status: true } });
+      if (!current) return NextResponse.json({ error: 'Room not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Room changed or became occupied. Reload before deleting it.' }, { status: 409 });
+    }
     return NextResponse.json({ message: 'Room deleted successfully' });
   } catch (error) {
     console.error('Error deleting room:', error);
