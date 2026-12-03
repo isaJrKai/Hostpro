@@ -7,7 +7,7 @@ import { z } from 'zod/v4'
 const staffLoginSchema = z.object({
   venueCode: z.string().trim().length(6),
   identifier: z.string().trim().min(1).max(64),
-  pin: z.string().trim().length(4).or(z.string().trim().length(6)),
+  pin: z.string().trim().regex(/^(?:\d{4}|\d{6})$/),
 })
 
 export async function POST(request: NextRequest) {
