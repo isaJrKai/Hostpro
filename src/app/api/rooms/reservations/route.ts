@@ -125,6 +125,12 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json(reservation, { status: 201 });
   } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && String(error.code) === 'P2034') {
+      return NextResponse.json(
+        { error: 'This room reservation changed concurrently. Refresh the calendar and try again.' },
+        { status: 409 }
+      );
+    }
     console.error('Error creating room reservation:', error);
     return NextResponse.json(
       { error: 'Failed to create room reservation' },
