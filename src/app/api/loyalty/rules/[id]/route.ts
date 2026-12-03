@@ -53,13 +53,28 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     const { id } = await params
     const deleted = await db.$transaction(async (tx) => {
-      const cards = await tx.customerLoyalty.deleteMany({ where: { ruleId: id, businessId: session.businessId } })
+      const stampHistory = await tx.loyaltyStamp.count({
+        where: { ruleId: id, businessId: session.businessId },
+      })
+      if (stampHistory > 0) return { count: 0, hasHistory: true }
+
+      await tx.customerLoyalty.deleteMany({ where: { ruleId: id, businessId: session.businessId } })
       const result = await tx.loyaltyRule.deleteMany({ where: { id, businessId: session.businessId } })
-      return result.count
+      return { count: result.count, hasHistory: false }
     })
-    if (deleted !== 1) return NextResponse.json({ error: 'Rule not found or changed' }, { status: 404 })
+    if (deleted.hasHistory) {
+      return NextResponse.json({
+        error: 'This card has earned stamps and its audit history must be preserved. Pause it instead of deleting it.',
+      }, { status: 409 })
+    }
+    if (deleted.count !== 1) return NextResponse.json({ error: 'Rule not found or changed' }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2003') {
+      return NextResponse.json({
+        error: 'This card has stamp history and cannot be deleted. Pause it to preserve the audit trail.',
+      }, { status: 409 })
+    }
     console.error('Loyalty rule delete error:', error)
     return NextResponse.json({ error: 'Failed to delete loyalty rule' }, { status: 500 })
   }
