@@ -1,0 +1,50 @@
+name: HostPro one-time Prisma baseline generation
+
+on:
+  push:
+    branches:
+      - rebuild/multivenue-security-foundation
+    paths:
+      - .github/workflows/hostpro-baseline-once.yml
+
+permissions:
+  contents: write
+
+jobs:
+  generate-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the release branch
+        uses: actions/checkout@v4
+        with:
+          ref: rebuild/multivenue-security-foundation
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate baseline from the original main schema
+        env:
+          DATABASE_URL: postgresql://baseline:baseline@127.0.0.1:5432/baseline
+        run: |
+          git fetch origin main
+          git show origin/main:prisma/schema.prisma > /tmp/hostpro-production-schema.prisma
+          mkdir -p prisma/migrations/20261203_00_baseline
+          npx --yes prisma@6.11.1 migrate diff \
+            --from-empty \
+            --to-schema-datamodel /tmp/hostpro-production-schema.prisma \
+            --script > prisma/migrations/20261203_00_baseline/migration.sql
+          test -s prisma/migrations/20261203_00_baseline/migration.sql
+          grep -q 'CREATE TABLE "Business"' prisma/migrations/20261203_00_baseline/migration.sql
+          echo "Baseline bytes: $(wc -c < prisma/migrations/20261203_00_baseline/migration.sql)"
+          echo "Baseline lines: $(wc -l < prisma/migrations/20261203_00_baseline/migration.sql)"
+
+      - name: Commit baseline back to the release branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prisma/migrations/20261203_00_baseline/migration.sql
+          git commit -m "Generate verified production schema baseline"
+          git push origin HEAD:rebuild/multivenue-security-foundation
