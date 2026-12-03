@@ -1,33 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { OUTLET_MAP, NAVIGATION_MAP, type BusinessTypeId } from '@/lib/business-types'
-import { z } from 'zod/v4'
+import { NAVIGATION_MAP, type BusinessTypeId } from '@/lib/business-types'
 import { requireAuth } from '@/lib/api-auth'
+import { createVenueForOrganization, createVenueSchema } from '@/lib/venue-management'
 
-function generateVenueCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let code = ''
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)]
-  return code
-}
+export async function GET(request: NextRequest) {
+  const { session, response } = await requireAuth(request)
+  if (response) return response
 
-const onboardingSchema = z.object({
-  businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
-  businessName: z.string().min(2).max(120),
-  currency: z.string().min(1),
-  timezone: z.string().min(1),
-  language: z.string().min(1),
-  logoUrl: z.string().nullable().optional(),
-  locationName: z.string().min(2).max(120),
-  locationAddress: z.string().max(300).nullable().optional(),
-  locationPhone: z.string().max(30).nullable().optional(),
-  locationEmail: z.string().email().nullable().optional(),
-})
-
-export async function GET() {
   try {
-    const business = await db.business.findFirst({
-      where: { onboardingComplete: true },
+    const business = await db.business.findUnique({
+      where: { id: session!.businessId },
       select: {
         id: true,
         name: true,
@@ -46,15 +29,10 @@ export async function GET() {
       },
     })
 
-    if (!business) {
-      return NextResponse.json({ onboarded: false })
-    }
+    if (!business) return NextResponse.json({ onboarded: false }, { status: 404 })
 
     const settings: Record<string, string> = {}
-    for (const s of business.settings) {
-      settings[s.key] = s.value
-    }
-
+    for (const item of business.settings) settings[item.key] = item.value
     const navigation = NAVIGATION_MAP[business.type as BusinessTypeId] ?? NAVIGATION_MAP.BAR
 
     return NextResponse.json({
@@ -75,96 +53,48 @@ export async function GET() {
     })
   } catch (error) {
     console.error('Onboarding status check error:', error)
-    return NextResponse.json({ error: 'Failed to check onboarding status' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to load active venue' }, { status: 500 })
   }
 }
 
 export async function POST(request: NextRequest) {
+  const { session, response } = await requireAuth(request)
+  if (response) return response
+  if (session!.identity !== 'business' || !session!.userId) {
+    return NextResponse.json({ error: 'Only business account owners can add venues' }, { status: 403 })
+  }
+
   try {
-    const { session, response } = await requireAuth(request)
-    if (response) return response
-
-    const body = await request.json()
-    const parsed = onboardingSchema.safeParse(body)
-
+    const parsed = createVenueSchema.safeParse(await request.json())
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.issues },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'Invalid venue details', details: parsed.error.issues }, { status: 400 })
     }
 
-    const data = parsed.data
-    const businessType = data.businessType as BusinessTypeId
-
-    const existingBusiness = await db.business.findFirst({
-      where: { onboardingComplete: true },
+    const activeBusiness = await db.business.findUnique({
+      where: { id: session!.businessId },
+      select: { organizationId: true },
     })
+    if (!activeBusiness) return NextResponse.json({ error: 'Business not found' }, { status: 404 })
 
-    if (existingBusiness) {
-      return NextResponse.json({ error: 'Business already configured' }, { status: 409 })
-    }
-
-    const result = await db.$transaction(async (tx) => {
-      const organization = await tx.organization.create({
-        data: { name: data.businessName },
-      })
-
-      const business = await tx.business.create({
-        data: {
-          organizationId: organization.id,
-          name: data.businessName,
-          type: businessType,
-          currency: data.currency,
-          timezone: data.timezone,
-          language: data.language,
-          logoUrl: data.logoUrl ?? null,
-          onboardingComplete: true,
-          venueCode: generateVenueCode(),
-          locations: {
-            create: {
-              name: data.locationName,
-              address: data.locationAddress,
-              phone: data.locationPhone,
-              email: data.locationEmail,
-              isPrimary: true,
-              outlets: {
-                create: OUTLET_MAP[businessType].map((outlet) => ({
-                  name: outlet.name,
-                  type: outlet.type,
-                })),
-              },
-            },
-          },
-        },
-      })
-
-      const navigation = NAVIGATION_MAP[businessType]
-      const navigationJson = JSON.stringify(navigation)
-
-      await tx.systemSetting.createMany({
-        data: [
-          { businessId: business.id, key: 'navigation', value: navigationJson },
-          { businessId: business.id, key: 'businessType', value: businessType },
-          { businessId: business.id, key: 'defaultTaxRate', value: '0.1' },
-          { businessId: business.id, key: 'defaultPrepTime', value: '15' },
-        ],
-      })
-
-      return { business, navigation }
-    })
-
-    return NextResponse.json({
-      success: true,
-      business: {
-        id: result.business.id,
-        name: result.business.name,
-        type: result.business.type,
+    const ownerMembership = await db.businessMembership.findFirst({
+      where: {
+        userId: session!.userId,
+        isActive: true,
+        role: 'OWNER',
+        business: { organizationId: activeBusiness.organizationId },
       },
-      navigation: result.navigation,
+      select: { id: true },
     })
+    if (!ownerMembership) return NextResponse.json({ error: 'Owner access to this organization is required' }, { status: 403 })
+
+    const result = await createVenueForOrganization({
+      organizationId: activeBusiness.organizationId,
+      userId: session!.userId,
+      data: parsed.data,
+    })
+    return NextResponse.json({ success: true, ...result }, { status: 201 })
   } catch (error) {
-    console.error('Onboarding completion error:', error)
-    return NextResponse.json({ error: 'Failed to complete onboarding' }, { status: 500 })
+    console.error('Venue creation error:', error)
+    return NextResponse.json({ error: 'Failed to create venue' }, { status: 500 })
   }
 }

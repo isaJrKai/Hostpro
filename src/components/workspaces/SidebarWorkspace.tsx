@@ -11,6 +11,8 @@ import { canAccessPage, getRoleHome } from '@/lib/role-permissions'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LogOut } from 'lucide-react'
+import { apiFetch } from '@/lib/api-client'
+import { VenueSwitcher } from '@/components/workspaces/VenueSwitcher'
 import { useState } from 'react'
 
 const DashboardPage = dynamic(() => import('@/components/pages/DashboardPage'), { ssr: false })
@@ -73,7 +75,7 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
   // Fetch app config (navigation, business info)
   const fetchConfig = useCallback(async () => {
     try {
-      const res = await fetch('/api/onboarding')
+      const res = await apiFetch('/api/onboarding')
       if (!res.ok) return
       const data = await res.json()
       if (data.onboarded && data.business && data.navigation) {
@@ -83,8 +85,8 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
   }, [setConfig])
 
   useEffect(() => {
-    if (!isLoaded) fetchConfig()
-  }, [isLoaded, fetchConfig])
+    if (session?.token) fetchConfig()
+  }, [session?.token, session?.businessId, fetchConfig])
 
   // Role guard
   useEffect(() => {
@@ -143,6 +145,7 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
           <h1 className="text-base sm:text-lg font-semibold truncate">
             {pageLabels[currentPage] || 'Dashboard'}
           </h1>
+          <VenueSwitcher />
           <div className="ml-auto flex items-center gap-2 shrink-0">
             {session && (
               <span className="text-xs text-muted-foreground hidden sm:inline">

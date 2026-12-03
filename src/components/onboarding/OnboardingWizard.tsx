@@ -12,6 +12,8 @@ import { StepConfirmation } from './StepConfirmation'
 import { ArrowLeft, ArrowRight, Loader2, Wine } from 'lucide-react'
 import { toast } from 'sonner'
 import { motion, AnimatePresence } from 'framer-motion'
+import { apiFetch } from '@/lib/api-client'
+import { useAuth, type AuthSession } from '@/store/auth'
 
 const STEPS = [
   { title: 'Business Type', component: StepBusinessType },
@@ -40,6 +42,7 @@ export function OnboardingWizard() {
   } = useOnboardingStore()
 
   const { setConfig } = useAppConfig()
+  const { setSession } = useAuth()
   const { setCurrentPage } = useNavigation()
 
   const validateStep = useCallback((): boolean => {
@@ -100,7 +103,7 @@ export function OnboardingWizard() {
         locationEmail: locationEmail.trim() || null,
       }
 
-      const res = await fetch('/api/onboarding', {
+      const res = await apiFetch('/api/venues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -112,6 +115,13 @@ export function OnboardingWizard() {
       }
 
       const data = await res.json()
+      const switchRes = await apiFetch('/api/venues/switch', {
+        method: 'POST',
+        body: JSON.stringify({ businessId: data.business.id }),
+      })
+      if (!switchRes.ok) throw new Error('Venue created, but could not activate it. Select it from the venue switcher.')
+      const switchData = await switchRes.json()
+      setSession(switchData.session as AuthSession)
 
       setConfig({
         business: {
@@ -128,7 +138,7 @@ export function OnboardingWizard() {
       })
 
       reset()
-      toast.success('Welcome! Your business is ready.')
+      toast.success('Your new venue is ready.')
       setCurrentPage('dashboard')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong'
@@ -231,7 +241,7 @@ export function OnboardingWizard() {
                     Creating...
                   </>
                 ) : (
-                  'Create My Business'
+                  'Create Venue'
                 )}
               </Button>
             ) : (
