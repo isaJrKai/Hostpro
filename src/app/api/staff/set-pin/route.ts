@@ -26,6 +26,10 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     }
 
+    if (staff.role === 'MANAGER' && session.role !== 'OWNER') {
+      return NextResponse.json({ error: 'Only the venue owner can reset a manager PIN' }, { status: 403 })
+    }
+
     const pinHash = hashPin(pin)
 
     const updated = await db.$transaction(async (tx) => {
