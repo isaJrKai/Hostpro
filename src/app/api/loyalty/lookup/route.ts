@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
     readyToRedeem: completCards.length,
     loyalties: allLoyalties.map((l) => ({
       id: l.id,
+      ruleId: l.ruleId,
       ruleName: l.rule.name,
       stampsCount: l.stampsCount,
       requiredStamps: l.rule.requiredStamps,
