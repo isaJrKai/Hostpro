@@ -35,18 +35,61 @@ function verifyPassword(password: string, hash: string): boolean {
 
 // ==================== PIN HASHING ====================
 
+const SCRYPT_FORMAT_SEPARATOR = String.fromCharCode(36)
+
 function hashPin(pin: string): string {
   const salt = randomBytes(16).toString('hex')
   const derivedKey = scryptSync(pin, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_COST, r: SCRYPT_BLOCK_SIZE, p: SCRYPT_PARALLELIZATION,
+    N: SCRYPT_COST,
+    r: SCRYPT_BLOCK_SIZE,
+    p: SCRYPT_PARALLELIZATION,
     maxmem: 64 * 1024 * 1024,
   })
-  return `scrypt${SCRYPT_COST}${SCRYPT_BLOCK_SIZE}${SCRYPT_PARALLELIZATION}${salt}${derivedKey.toString('hex')}`
+  return [
+    'scrypt',
+    String(SCRYPT_COST),
+    String(SCRYPT_BLOCK_SIZE),
+    String(SCRYPT_PARALLELIZATION),
+    salt,
+    derivedKey.toString('hex'),
+  ].join(SCRYPT_FORMAT_SEPARATOR)
 }
 
 function verifyPin(pin: string, encodedHash: string): boolean {
   try {
-    const parts = encodedHash.split('
+    const parts = encodedHash.split(SCRYPT_FORMAT_SEPARATOR)
+    if (parts.length === 6 && parts[0] === 'scrypt') {
+      const [, cost, blockSize, parallelization, salt, key] = parts
+      if (
+        Number(cost) !== SCRYPT_COST ||
+        Number(blockSize) !== SCRYPT_BLOCK_SIZE ||
+        Number(parallelization) !== SCRYPT_PARALLELIZATION ||
+        !/^[a-f0-9]{32}$/.test(salt) ||
+        !/^[a-f0-9]{128}$/.test(key)
+      ) return false
+
+      const derivedKey = scryptSync(pin, salt, SCRYPT_KEYLEN, {
+        N: SCRYPT_COST,
+        r: SCRYPT_BLOCK_SIZE,
+        p: SCRYPT_PARALLELIZATION,
+        maxmem: 64 * 1024 * 1024,
+      })
+      return timingSafeEqual(Buffer.from(key, 'hex'), derivedKey)
+    }
+
+    // Legacy salted SHA-256 hashes remain verifiable for lazy migration.
+    const [salt, key] = encodedHash.split(':')
+    if (!salt || !/^[a-f0-9]{64}$/.test(key)) return false
+    const computed = createHash('sha256').update(salt + ':' + pin).digest('hex')
+    return timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(computed, 'hex'))
+  } catch {
+    return false
+  }
+}
+
+function needsPinRehash(encodedHash: string): boolean {
+  return !encodedHash.startsWith('scrypt' + SCRYPT_FORMAT_SEPARATOR)
+}
 
 // ==================== SESSION TOKENS ====================
 
