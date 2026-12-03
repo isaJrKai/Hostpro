@@ -123,19 +123,24 @@ databaseTest('short-stay properties are tenant-isolated and simultaneous overlap
     ));
     expect(foreignBooking.status).toBe(404);
 
-    const booking = (guestName: string) => createReservation(apiRequest(
+    const booking = (guestName: string, checkIn = '2027-04-10', checkOut = '2027-04-13') => createReservation(apiRequest(
       'http://localhost/api/short-stays/reservations',
       session.token,
       'POST',
       {
         propertyId: localProperty.id,
         guestName,
-        checkIn: '2027-04-10',
-        checkOut: '2027-04-13',
+        checkIn,
+        checkOut,
         adults: 2,
         children: 0,
       },
     ));
+
+    const sequential = await booking('Sequential baseline guest', '2027-04-01', '2027-04-03');
+    if (sequential.status !== 201) {
+      throw new Error('Single baseline booking failed: ' + sequential.status + ' ' + JSON.stringify(await sequential.clone().json().catch(() => null)));
+    }
 
     const simultaneous = await Promise.all([
       booking('Concurrent guest A'),
