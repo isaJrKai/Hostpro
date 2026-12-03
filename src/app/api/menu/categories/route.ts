@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
+
+
+const createMenuCategorySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  type: z.enum(['FOOD', 'DRINK', 'DESSERT', 'SPECIAL']).default('FOOD'),
+  sortOrder: z.number().int().min(0).max(10000).default(0),
+}).strict()
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER']);
   if (response) return response;
 
   try {
@@ -27,19 +35,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER']);
   if (response) return response;
 
   try {
-    const body = await request.json();
-    const { name, type, sortOrder } = body;
-
-    if (!name) {
-      return NextResponse.json(
-        { error: 'Category name is required' },
-        { status: 400 }
-      );
-    }
+    const parsed = createMenuCategorySchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid menu category', details: parsed.error.issues }, { status: 400 })
+    const { name, type, sortOrder } = parsed.data
 
     const category = await db.menuCategory.create({
       data: {
