@@ -38,6 +38,12 @@ export async function GET(request: NextRequest) {
     }
 
     if (locationId) {
+      const location = await db.location.findFirst({
+        where: { id: locationId, businessId: session.businessId },
+        select: { id: true },
+      })
+      if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
+
       include.stockLevels = {
         where: { locationId },
         select: { id: true, locationId: true, quantity: true },
@@ -70,6 +76,23 @@ export async function POST(request: NextRequest) {
 
     if (!name) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+    }
+
+    // Foreign keys supplied by the client must be owned by the active venue.
+    const [category, unit, supplier] = await Promise.all([
+      categoryId ? db.inventoryCategory.findFirst({ where: { id: categoryId, businessId: session.businessId }, select: { id: true } }) : null,
+      unitId ? db.inventoryUnit.findFirst({ where: { id: unitId, businessId: session.businessId }, select: { id: true } }) : null,
+      supplierId ? db.supplier.findFirst({ where: { id: supplierId, businessId: session.businessId }, select: { id: true } }) : null,
+    ])
+    if ((categoryId && !category) || (unitId && !unit) || (supplierId && !supplier)) {
+      return NextResponse.json({ error: 'One or more inventory references do not belong to this venue' }, { status: 400 })
+    }
+
+    const numericValues = [costPerUnit, sellingPrice, reorderPoint, reorderQty]
+      .filter((value) => value !== undefined && value !== null)
+      .map(Number)
+    if (numericValues.some((value) => !Number.isFinite(value) || value < 0)) {
+      return NextResponse.json({ error: 'Inventory quantities and prices must be finite, non-negative numbers' }, { status: 400 })
     }
 
     // Find the business's primary location for initial stock level
