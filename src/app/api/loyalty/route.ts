@@ -4,16 +4,17 @@ import { requireRole } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
 
+const loyaltyRoles = ['OWNER', 'MANAGER', 'RECEPTIONIST', 'WAITER', 'BARTENDER']
+
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'WAITER', 'BARTENDER'])
+    const { session, response } = await requireRole(request, loyaltyRoles)
     if (response) return response
 
     const { searchParams } = new URL(request.url)
-    const phone = searchParams.get('phone')
-
-    if (!phone) {
-      return NextResponse.json({ error: 'Phone parameter is required' }, { status: 400 })
+    const phone = searchParams.get('phone')?.trim()
+    if (!phone || phone.length < 5 || phone.length > 30) {
+      return NextResponse.json({ error: 'A valid customer phone number is required' }, { status: 400 })
     }
 
     const rules = await db.loyaltyRule.findMany({
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
 
     const punchCards = await Promise.all(
       rules.map(async (rule) => {
-        let loyalty = await db.customerLoyalty.findFirst({
+        const loyalty = await db.customerLoyalty.findFirst({
           where: { businessId: session.businessId, customerPhone: phone, ruleId: rule.id },
         })
 
@@ -51,35 +52,19 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'WAITER', 'BARTENDER'])
+    const { session, response } = await requireRole(request, loyaltyRoles)
     if (response) return response
 
     const parsed = z.object({
       customerPhone: z.string().trim().min(5).max(30),
       ruleId: z.string().min(1).max(64),
-      menuItemId: z.string().min(1).max(64).nullable().optional(),
+      orderId: z.string().min(1).max(64),
     }).strict().safeParse(await request.json().catch(() => null))
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Phone and rule ID are required' }, { status: 400 })
+      return NextResponse.json({ error: 'Customer phone, loyalty card and paid order are required' }, { status: 400 })
     }
 
-    const { customerPhone, ruleId, menuItemId } = parsed.data
-    const rule = await db.loyaltyRule.findFirst({
-      where: { id: ruleId, businessId: session.businessId, isActive: true },
-    })
-    if (!rule) return NextResponse.json({ error: 'Active loyalty rule not found' }, { status: 404 })
-
-    if (rule.menuItemId && menuItemId !== rule.menuItemId) {
-      return NextResponse.json({ error: 'This reward requires the linked menu item' }, { status: 400 })
-    }
-    if (menuItemId) {
-      const item = await db.menuItem.findFirst({
-        where: { id: menuItemId, businessId: session.businessId, isAvailable: true },
-        select: { id: true },
-      })
-      if (!item) return NextResponse.json({ error: 'Menu item is not available in this venue' }, { status: 404 })
-    }
-
+    const { customerPhone, ruleId, orderId } = parsed.data
     const operatorId = session.staffId || session.userId || 'unknown'
     const stampAllowed = await checkRateLimit(
       `loyalty-stamp:${session.businessId}:${operatorId}:${customerPhone}`,
@@ -90,22 +75,65 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Too many stamps for this customer. Try again shortly.' }, { status: 429 })
     }
 
-    const existing = await db.customerLoyalty.findFirst({
-      where: { businessId: session.businessId, customerPhone, ruleId },
-    })
+    const result = await db.$transaction(async (tx) => {
+      const rule = await tx.loyaltyRule.findFirst({
+        where: { id: ruleId, businessId: session.businessId, isActive: true },
+        select: { id: true, requiredStamps: true, menuItemId: true, rewardItemName: true },
+      })
+      if (!rule) return { error: 'Active loyalty rule not found', status: 404 as const }
 
-    if (existing?.redeemed) {
-      return NextResponse.json({ error: 'This punch card has already been redeemed. Start a new card.' }, { status: 400 })
-    }
-    if (existing && existing.stampsCount >= rule.requiredStamps) {
-      return NextResponse.json({ error: 'This card is complete and ready to redeem' }, { status: 409 })
-    }
-
-    let loyalty
-    if (existing) {
-      const updated = await db.customerLoyalty.updateMany({
+      const order = await tx.order.findFirst({
         where: {
-          id: existing.id,
+          id: orderId,
+          businessId: session.businessId,
+          status: 'COMPLETED',
+          bill: { is: { businessId: session.businessId, paymentStatus: 'PAID' } },
+        },
+        select: { id: true, items: { select: { menuItemId: true } } },
+      })
+      if (!order) {
+        return {
+          error: 'Choose a completed order with a bill recorded as paid in this venue',
+          status: 409 as const,
+        }
+      }
+
+      if (rule.menuItemId && !order.items.some((item) => item.menuItemId === rule.menuItemId)) {
+        return { error: 'This card only earns stamps on an order containing its linked menu item', status: 400 as const }
+      }
+
+      const priorStamp = await tx.loyaltyStamp.findFirst({
+        where: { businessId: session.businessId, orderId, ruleId },
+        select: { id: true },
+      })
+      if (priorStamp) {
+        return { error: 'This order has already earned a stamp on this card', status: 409 as const }
+      }
+
+      const loyalty = await tx.customerLoyalty.upsert({
+        where: {
+          businessId_customerPhone_ruleId: {
+            businessId: session.businessId,
+            customerPhone,
+            ruleId,
+          },
+        },
+        create: {
+          businessId: session.businessId,
+          customerPhone,
+          ruleId,
+          stampsCount: 0,
+        },
+        update: {},
+      })
+
+      if (loyalty.redeemed) {
+        return { error: 'This punch card has already been redeemed. Start a new card.', status: 409 as const }
+      }
+
+      const updated = await tx.customerLoyalty.updateMany({
+        where: {
+          id: loyalty.id,
           businessId: session.businessId,
           customerPhone,
           ruleId,
@@ -115,32 +143,47 @@ export async function POST(request: NextRequest) {
         data: { stampsCount: { increment: 1 } },
       })
       if (updated.count !== 1) {
-        return NextResponse.json({ error: 'This card changed. Refresh and try again.' }, { status: 409 })
+        return { error: 'This card is complete or changed. Refresh and try again.', status: 409 as const }
       }
-      loyalty = await db.customerLoyalty.findFirst({
-        where: { id: existing.id, businessId: session.businessId },
+
+      await tx.loyaltyStamp.create({
+        data: {
+          businessId: session.businessId,
+          customerLoyaltyId: loyalty.id,
+          ruleId,
+          orderId,
+          stampedBy: operatorId,
+        },
       })
-    } else {
-      try {
-        loyalty = await db.customerLoyalty.create({
-          data: { customerPhone, ruleId, businessId: session.businessId, stampsCount: 1 },
-        })
-      } catch (error) {
-        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
-          return NextResponse.json({ error: 'This customer card was just created. Refresh and try again.' }, { status: 409 })
-        }
-        throw error
+
+      const updatedCard = await tx.customerLoyalty.findFirst({
+        where: { id: loyalty.id, businessId: session.businessId },
+      })
+      if (!updatedCard) throw new Error('LOYALTY_CARD_DISAPPEARED')
+
+      return {
+        loyalty: updatedCard,
+        requiredStamps: rule.requiredStamps,
+        rewardItemName: rule.rewardItemName,
       }
+    })
+
+    if ('error' in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status })
     }
 
-    if (!loyalty) return NextResponse.json({ error: 'Unable to update loyalty card' }, { status: 500 })
     return NextResponse.json({
-      ...loyalty,
-      requiredStamps: rule.requiredStamps,
-      rewardItemName: rule.rewardItemName,
-      isComplete: loyalty.stampsCount >= rule.requiredStamps,
+      ...result.loyalty,
+      requiredStamps: result.requiredStamps,
+      rewardItemName: result.rewardItemName,
+      isComplete: result.loyalty.stampsCount >= result.requiredStamps,
     })
   } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+      return NextResponse.json({
+        error: 'This order has already earned a stamp on this card, or the card changed concurrently. Refresh before retrying.',
+      }, { status: 409 })
+    }
     console.error('Loyalty stamp error:', error)
     return NextResponse.json({ error: 'Failed to stamp loyalty card' }, { status: 500 })
   }
