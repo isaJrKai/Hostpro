@@ -1,39 +1,36 @@
 'use client'
 
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { format as formatDate, parseISO } from 'date-fns'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Heart,
-  Crown,
-  Star,
-  Search,
-  Plus,
   Gift,
-  TrendingUp,
-  Users,
-  Minus,
-  ChevronUp,
+  Heart,
+  Loader2,
+  Plus,
+  Search,
+  TicketCheck,
+  Pause,
+  Play,
+  Trash2,
+  Stamp,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useCurrency } from '@/lib/format'
 import { apiFetch } from '@/lib/api-client'
-import { EmptyState } from '@/components/ui/empty-state'
-import { useEffect } from 'react'
-
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import {
   Select,
@@ -42,704 +39,527 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+interface CustomerCard {
+  id: string
+  ruleId: string
+  ruleName: string
+  stampsCount: number
+  requiredStamps: number
+  rewardItemName: string
+  redeemed: boolean
+  isComplete: boolean
+  updatedAt: string
+}
 
-type Tier = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
+interface CustomerLookup {
+  phone: string
+  totalCards: number
+  totalStamps: number
+  redeemedCount: number
+  activeCards: number
+  readyToRedeem: number
+  loyalties: CustomerCard[]
+}
 
-interface LoyaltyMember {
+interface LoyaltyRule {
   id: string
   name: string
-  phone: string
-  email: string | null
-  points: number
-  tier: Tier
-  joinDate: string
-  totalSpent: number
+  description: string | null
+  menuItemId: string | null
+  requiredStamps: number
+  rewardItemName: string
+  rewardItemDesc: string | null
+  isActive: boolean
+  customerLoyalty: Array<{
+    id: string
+    customerPhone: string
+    stampsCount: number
+    redeemed: boolean
+    updatedAt: string
+  }>
 }
 
-interface LoyaltyStats {
-  totalMembers: number
-  pointsIssuedThisMonth: number
-  redemptions: number
-  activeTierMembers: number
+interface MenuItem {
+  id: string
+  name: string
+  isAvailable: boolean
 }
 
-// ─── Tier Configuration ──────────────────────────────────────────────────────
-
-const tierConfig: Record<
-  Tier,
-  { label: string; color: string; bg: string; icon: typeof Crown; minPoints: number; maxPoints: number }
-> = {
-  BRONZE: {
-    label: 'Bronze',
-    color: 'text-amber-700 dark:text-amber-400',
-    bg: 'bg-amber-100 dark:bg-amber-900/30',
-    icon: Star,
-    minPoints: 0,
-    maxPoints: 500,
-  },
-  SILVER: {
-    label: 'Silver',
-    color: 'text-gray-600 dark:text-gray-300',
-    bg: 'bg-gray-100 dark:bg-gray-800/40',
-    icon: Star,
-    minPoints: 500,
-    maxPoints: 2000,
-  },
-  GOLD: {
-    label: 'Gold',
-    color: 'text-yellow-600 dark:text-yellow-400',
-    bg: 'bg-yellow-100 dark:bg-yellow-900/30',
-    icon: Star,
-    minPoints: 2000,
-    maxPoints: 5000,
-  },
-  PLATINUM: {
-    label: 'Platinum',
-    color: 'text-purple-600 dark:text-purple-400',
-    bg: 'bg-purple-100 dark:bg-purple-900/30',
-    icon: Crown,
-    minPoints: 5000,
-    maxPoints: 10000,
-  },
+interface RuleForm {
+  name: string
+  description: string
+  menuItemId: string
+  requiredStamps: string
+  rewardItemName: string
+  rewardItemDesc: string
 }
 
-const tierBadgeClass: Record<Tier, string> = {
-  BRONZE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  SILVER: 'bg-gray-100 text-gray-700 dark:bg-gray-800/40 dark:text-gray-300',
-  GOLD: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  PLATINUM: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+const emptyRuleForm: RuleForm = {
+  name: '',
+  description: '',
+  menuItemId: 'none',
+  requiredStamps: '8',
+  rewardItemName: '',
+  rewardItemDesc: '',
 }
 
-const tierOrder: Tier[] = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
-
-function getNextTier(currentTier: Tier): Tier | null {
-  const idx = tierOrder.indexOf(currentTier)
-  return idx < tierOrder.length - 1 ? tierOrder[idx + 1] : null
+async function readJson<T>(response: Response): Promise<T> {
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error((payload as { error?: string }).error || 'The request could not be completed')
+  }
+  return payload as T
 }
-
-function getTierProgress(points: number, tier: Tier): number {
-  const cfg = tierConfig[tier]
-  const next = getNextTier(tier)
-  if (!next) return 100
-  const nextCfg = tierConfig[next]
-  const range = nextCfg.minPoints - cfg.minPoints
-  const progress = points - cfg.minPoints
-  if (range <= 0) return 100
-  return Math.min(100, Math.max(0, (progress / range) * 100))
-}
-
-function getPointsToNextTier(points: number, tier: Tier): number | null {
-  const next = getNextTier(tier)
-  if (!next) return null
-  return tierConfig[next].minPoints - points
-}
-
-// ─── Component ───────────────────────────────────────────────────────────────
 
 export default function LoyaltyPage() {
   const queryClient = useQueryClient()
-  const { format } = useCurrency()
+  const [phoneInput, setPhoneInput] = useState('')
+  const [searchedPhone, setSearchedPhone] = useState('')
+  const [ruleDialogOpen, setRuleDialogOpen] = useState(false)
+  const [ruleForm, setRuleForm] = useState<RuleForm>(emptyRuleForm)
 
-  // ── State ────────────────────────────────────────────────────────────────
-
-  const [searchPhone, setSearchPhone] = useState('')
-  const [memberDialog, setMemberDialog] = useState(false)
-  const [pointsDialog, setPointsDialog] = useState(false)
-  const [selectedMember, setSelectedMember] = useState<LoyaltyMember | null>(null)
-  const [memberForm, setMemberForm] = useState({ name: '', phone: '', email: '' })
-  const [pointsForm, setPointsForm] = useState({
-    amount: 0,
-    reason: '',
-    operation: 'ADD' as 'ADD' | 'SUBTRACT',
+  const {
+    data: rules = [],
+    isLoading: rulesLoading,
+    isError: rulesError,
+    refetch: refetchRules,
+  } = useQuery<LoyaltyRule[]>({
+    queryKey: ['loyalty-rules'],
+    queryFn: async () => readJson<LoyaltyRule[]>(await apiFetch('/api/loyalty/rules')),
   })
 
-  // ── Queries ──────────────────────────────────────────────────────────────
-
-  const { data: members = [], isLoading: membersLoading, isError } = useQuery<LoyaltyMember[]>({
-    queryKey: ['loyalty-members'],
-    queryFn: () => apiFetch('/api/loyalty').then((r) => r.json()),
+  const { data: menuItems = [] } = useQuery<MenuItem[]>({
+    queryKey: ['loyalty-menu-items'],
+    queryFn: async () => readJson<MenuItem[]>(await apiFetch('/api/menu/items')),
   })
 
-  const { data: lookupResult, isLoading: lookupLoading, refetch: lookupRefetch } = useQuery<LoyaltyMember | null>({
-    queryKey: ['loyalty-lookup', searchPhone],
-    queryFn: () =>
-      apiFetch(`/api/loyalty/lookup?phone=${encodeURIComponent(searchPhone)}`).then(
-        (r) => (r.ok ? r.json() : null),
-      ),
-    enabled: false,
+  const {
+    data: customer,
+    isFetching: lookupLoading,
+    isError: lookupError,
+    error: lookupErrorValue,
+  } = useQuery<CustomerLookup>({
+    queryKey: ['loyalty-customer', searchedPhone],
+    enabled: searchedPhone.length >= 5,
+    queryFn: async () => readJson<CustomerLookup>(
+      await apiFetch('/api/loyalty/lookup?phone=' + encodeURIComponent(searchedPhone))
+    ),
   })
 
-  useEffect(() => {
-    if (isError) toast.error('Failed to load loyalty data')
-  }, [isError])
+  const invalidateLoyalty = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['loyalty-rules'] }),
+      queryClient.invalidateQueries({ queryKey: ['loyalty-customer'] }),
+    ])
+  }
 
-  const { data: stats } = useQuery<LoyaltyStats>({
-    queryKey: ['loyalty-stats'],
-    queryFn: () => apiFetch('/api/loyalty?action=stats').then((r) => r.json()),
-  })
-
-  // ── Mutations ────────────────────────────────────────────────────────────
-
-  const createMember = useMutation({
-    mutationFn: () =>
-      apiFetch('/api/loyalty', {
+  const createRule = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        name: ruleForm.name.trim(),
+        description: ruleForm.description.trim() || null,
+        menuItemId: ruleForm.menuItemId === 'none' ? null : ruleForm.menuItemId,
+        requiredStamps: Number(ruleForm.requiredStamps),
+        rewardItemName: ruleForm.rewardItemName.trim(),
+        rewardItemDesc: ruleForm.rewardItemDesc.trim() || null,
+      }
+      return readJson<LoyaltyRule>(await apiFetch('/api/loyalty/rules', {
         method: 'POST',
-        body: JSON.stringify(memberForm),
-      }).then((r) => r.json()),
-    onSuccess: () => {
-      toast.success('Member added successfully')
-      setMemberDialog(false)
-      setMemberForm({ name: '', phone: '', email: '' })
-      queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
-      queryClient.invalidateQueries({ queryKey: ['loyalty-stats'] })
+        body: JSON.stringify(payload),
+      }))
     },
-    onError: () => toast.error('Failed to add member'),
+    onSuccess: async () => {
+      toast.success('Loyalty card created')
+      setRuleDialogOpen(false)
+      setRuleForm(emptyRuleForm)
+      await invalidateLoyalty()
+    },
+    onError: (error) => toast.error(error.message || 'Could not create the loyalty card'),
   })
 
-  const adjustPoints = useMutation({
-    mutationFn: () =>
-      apiFetch(`/api/loyalty/redeem`, {
+  const updateRule = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) =>
+      readJson<LoyaltyRule>(await apiFetch('/api/loyalty/rules/' + id, {
+        method: 'PUT',
+        body: JSON.stringify({ isActive }),
+      })),
+    onSuccess: async (_, variables) => {
+      toast.success(variables.isActive ? 'Loyalty card reactivated' : 'Loyalty card paused')
+      await invalidateLoyalty()
+    },
+    onError: (error) => toast.error(error.message || 'Could not update the loyalty card'),
+  })
+
+  const deleteRule = useMutation({
+    mutationFn: async (id: string) =>
+      readJson<{ success: boolean }>(await apiFetch('/api/loyalty/rules/' + id, { method: 'DELETE' })),
+    onSuccess: async () => {
+      toast.success('Loyalty card removed')
+      await invalidateLoyalty()
+    },
+    onError: (error) => toast.error(error.message || 'Could not remove the loyalty card'),
+  })
+
+  const stampCustomer = useMutation({
+    mutationFn: async ({ ruleId, menuItemId }: { ruleId: string; menuItemId: string | null }) =>
+      readJson<CustomerCard>(await apiFetch('/api/loyalty', {
         method: 'POST',
         body: JSON.stringify({
-          memberId: selectedMember?.id,
-          ...pointsForm,
+          customerPhone: searchedPhone,
+          ruleId,
+          ...(menuItemId ? { menuItemId } : {}),
         }),
-      }).then((r) => r.json()),
-    onSuccess: () => {
-      toast.success(
-        pointsForm.operation === 'ADD'
-          ? `Added ${pointsForm.amount} points`
-          : `Subtracted ${pointsForm.amount} points`,
-      )
-      setPointsDialog(false)
-      setSelectedMember(null)
-      setPointsForm({ amount: 0, reason: '', operation: 'ADD' })
-      queryClient.invalidateQueries({ queryKey: ['loyalty-members'] })
-      queryClient.invalidateQueries({ queryKey: ['loyalty-stats'] })
+      })),
+    onSuccess: async (card) => {
+      toast.success(card.isComplete ? 'Final stamp added. Reward is ready.' : 'Stamp added')
+      await invalidateLoyalty()
     },
-    onError: () => toast.error('Failed to adjust points'),
+    onError: (error) => toast.error(error.message || 'Could not add a stamp'),
   })
 
-  // ── Computed ─────────────────────────────────────────────────────────────
+  const redeemCustomer = useMutation({
+    mutationFn: async (ruleId: string) =>
+      readJson<CustomerCard>(await apiFetch('/api/loyalty/redeem', {
+        method: 'POST',
+        body: JSON.stringify({ customerPhone: searchedPhone, ruleId }),
+      })),
+    onSuccess: async () => {
+      toast.success('Reward marked as redeemed')
+      await invalidateLoyalty()
+    },
+    onError: (error) => toast.error(error.message || 'Could not redeem this reward'),
+  })
 
-  const computedStats: LoyaltyStats = stats || {
-    totalMembers: members.length,
-    pointsIssuedThisMonth: members.reduce((s, m) => s + Math.floor(m.points * 0.3), 0),
-    redemptions: Math.floor(members.length * 0.4),
-    activeTierMembers: members.filter((m) => m.tier !== 'BRONZE').length,
-  }
+  const activeRules = useMemo(() => rules.filter((rule) => rule.isActive), [rules])
+  const totalCardsIssued = useMemo(
+    () => rules.reduce((total, rule) => total + rule.customerLoyalty.length, 0),
+    [rules],
+  )
+  const totalStampsRecorded = useMemo(
+    () => rules.reduce((total, rule) => total + rule.customerLoyalty.reduce((sum, card) => sum + card.stampsCount, 0), 0),
+    [rules],
+  )
+  const readyRewards = useMemo(
+    () => rules.reduce((total, rule) => total + rule.customerLoyalty.filter((card) => !card.redeemed && card.stampsCount >= rule.requiredStamps).length, 0),
+    [rules],
+  )
 
-  // ── Handlers ─────────────────────────────────────────────────────────────
-
-  const handleLookup = () => {
-    if (!searchPhone.trim()) {
-      toast.error('Please enter a phone number')
+  function submitLookup() {
+    const phone = phoneInput.trim()
+    if (phone.length < 5 || phone.length > 30) {
+      toast.error('Enter a valid customer phone number')
       return
     }
-    lookupRefetch()
+    setSearchedPhone(phone)
   }
 
-  const handleCreateMember = () => {
-    if (!memberForm.name || !memberForm.phone) {
-      toast.error('Name and phone are required')
+  function submitRule() {
+    if (ruleForm.name.trim().length < 1 || ruleForm.rewardItemName.trim().length < 1) {
+      toast.error('Enter a card name and reward')
       return
     }
-    createMember.mutate()
-  }
-
-  const openPointsDialog = (member: LoyaltyMember, operation: 'ADD' | 'SUBTRACT') => {
-    setSelectedMember(member)
-    setPointsForm({ amount: 0, reason: '', operation })
-    setPointsDialog(true)
-  }
-
-  const handleAdjustPoints = () => {
-    if (pointsForm.amount <= 0) {
-      toast.error('Amount must be greater than 0')
+    const requiredStamps = Number(ruleForm.requiredStamps)
+    if (!Number.isInteger(requiredStamps) || requiredStamps < 2 || requiredStamps > 100) {
+      toast.error('Set a stamp target between 2 and 100')
       return
     }
-    if (
-      pointsForm.operation === 'SUBTRACT' &&
-      selectedMember &&
-      pointsForm.amount > selectedMember.points
-    ) {
-      toast.error('Insufficient points')
-      return
-    }
-    adjustPoints.mutate()
+    createRule.mutate()
   }
-
-  // ── Render ───────────────────────────────────────────────────────────────
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Heart className="h-6 w-6 text-pink-500" />
-            Loyalty Program
-          </h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            Manage members, track points, and reward loyalty
+          <div className="flex items-center gap-2">
+            <Heart className="h-5 w-5 text-hospitality-copper" />
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Guest rewards</p>
+          </div>
+          <h2 className="mt-1 text-2xl font-semibold">Loyalty cards</h2>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+            Reward repeat visits with simple stamp cards. Find a guest by phone, add stamps and redeem completed rewards.
           </p>
         </div>
-        <Button onClick={() => setMemberDialog(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Member
+        <Button onClick={() => setRuleDialogOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Create a card
         </Button>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: 'Total Members',
-            value: computedStats.totalMembers,
-            icon: Users,
-            color: 'text-violet-500',
-            bg: 'bg-violet-50 dark:bg-violet-950/30',
-          },
-          {
-            label: 'Points This Month',
-            value: computedStats.pointsIssuedThisMonth.toLocaleString(),
-            icon: TrendingUp,
-            color: 'text-emerald-500',
-            bg: 'bg-emerald-50 dark:bg-emerald-950/30',
-          },
-          {
-            label: 'Redemptions',
-            value: computedStats.redemptions,
-            icon: Gift,
-            color: 'text-amber-500',
-            bg: 'bg-amber-50 dark:bg-amber-950/30',
-          },
-          {
-            label: 'Active Tier Members',
-            value: computedStats.activeTierMembers,
-            icon: Crown,
-            color: 'text-purple-500',
-            bg: 'bg-purple-50 dark:bg-purple-950/30',
-          },
-        ].map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className={`rounded-lg p-2.5 ${stat.bg}`}>
-                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground">Active card designs</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{activeRules.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground">Cards issued</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{totalCardsIssued}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground">Rewards ready</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{readyRewards}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Find a customer</CardTitle>
+          <p className="text-sm text-muted-foreground">Use the phone number the guest gives your team.</p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitLookup()
+            }}
+          >
+            <Input
+              value={phoneInput}
+              onChange={(event) => setPhoneInput(event.target.value)}
+              placeholder="+256 7XX XXX XXX"
+              inputMode="tel"
+              className="sm:max-w-sm"
+              aria-label="Customer phone number"
+            />
+            <Button type="submit" variant="secondary" disabled={lookupLoading} className="gap-2">
+              {lookupLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              Search customer
+            </Button>
+          </form>
+
+          {lookupError && (
+            <p className="text-sm text-destructive">
+              {lookupErrorValue instanceof Error ? lookupErrorValue.message : 'Unable to look up this customer'}
+            </p>
+          )}
+
+          {customer && (
+            <div className="rounded-xl border bg-muted/20 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm text-muted-foreground">{stat.label}</p>
-                  <p className="text-2xl font-bold">{stat.value}</p>
+                  <p className="text-xs text-muted-foreground">Customer</p>
+                  <p className="font-semibold">{customer.phone}</p>
                 </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge variant="secondary">{customer.totalCards} cards</Badge>
+                  <Badge variant="secondary">{customer.totalStamps} stamps</Badge>
+                  {customer.readyToRedeem > 0 && <Badge>{customer.readyToRedeem} rewards ready</Badge>}
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {activeRules.map((rule) => {
+                  const card = customer.loyalties.find((item) => item.ruleId === rule.id)
+                  const stamps = card?.stampsCount ?? 0
+                  const complete = stamps >= rule.requiredStamps
+                  const redeemed = card?.redeemed ?? false
+                  const percent = Math.min(100, Math.round((stamps / rule.requiredStamps) * 100))
+                  const stamping = stampCustomer.isPending && stampCustomer.variables?.ruleId === rule.id
+                  const redeeming = redeemCustomer.isPending && redeemCustomer.variables === rule.id
+
+                  return (
+                    <div key={rule.id} className="rounded-lg border bg-card p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium">{rule.name}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{rule.rewardItemName}</p>
+                        </div>
+                        <Badge variant={redeemed ? 'secondary' : complete ? 'default' : 'outline'}>
+                          {redeemed ? 'Redeemed' : complete ? 'Ready' : card ? 'In progress' : 'Not started'}
+                        </Badge>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>{stamps} of {rule.requiredStamps} stamps</span>
+                        <span>{percent}%</span>
+                      </div>
+                      <Progress value={percent} className="mt-1.5 h-2" />
+                      {card?.isComplete && !card.redeemed ? (
+                        <Button
+                          className="mt-3 w-full"
+                          size="sm"
+                          onClick={() => redeemCustomer.mutate(rule.id)}
+                          disabled={redeemCustomer.isPending}
+                        >
+                          {redeeming ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Gift className="mr-2 h-4 w-4" />}
+                          Redeem reward
+                        </Button>
+                      ) : (
+                        <Button
+                          className="mt-3 w-full"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => stampCustomer.mutate({ ruleId: rule.id, menuItemId: rule.menuItemId })}
+                          disabled={redeemed || complete || stampCustomer.isPending}
+                        >
+                          {stamping ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Stamp className="mr-2 h-4 w-4" />}
+                          {card ? 'Add stamp' : 'Start card'}
+                        </Button>
+                      )}
+                    </div>
+                  )
+                })}
+                {activeRules.length === 0 && (
+                  <p className="text-sm text-muted-foreground">There are no active loyalty cards yet.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {searchedPhone && !customer && !lookupLoading && !lookupError && (
+            <p className="text-sm text-muted-foreground">No loyalty activity found for this phone number yet.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <section className="space-y-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold">Your card designs</h3>
+            <p className="text-sm text-muted-foreground">Each design can reward a different visit or purchase.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetchRules()} disabled={rulesLoading}>Refresh</Button>
+        </div>
+
+        {rulesLoading ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {[0, 1].map((item) => <Skeleton key={item} className="h-36 rounded-xl" />)}
+          </div>
+        ) : rulesError ? (
+          <Card>
+            <CardContent className="flex flex-col items-start gap-3 p-5">
+              <p className="text-sm text-destructive">Could not load loyalty card designs.</p>
+              <Button size="sm" variant="outline" onClick={() => refetchRules()}>Try again</Button>
+            </CardContent>
+          </Card>
+        ) : rules.length === 0 ? (
+          <Card>
+            <CardContent className="p-6">
+              <div className="mx-auto max-w-md text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary">
+                  <TicketCheck className="h-5 w-5" />
+                </div>
+                <h4 className="mt-3 font-semibold">Start with one simple reward</h4>
+                <p className="mt-1 text-sm text-muted-foreground">Create a card such as “Buy 7 coffees, get the 8th free”.</p>
+                <Button className="mt-4" onClick={() => setRuleDialogOpen(true)}>Create your first card</Button>
               </div>
             </CardContent>
           </Card>
-        ))}
-      </div>
-
-      {/* Member Lookup */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Search className="h-4 w-4" />
-            Member Lookup
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-3">
-            <Input
-              placeholder="Enter phone number (e.g. +254712345678)"
-              value={searchPhone}
-              onChange={(e) => setSearchPhone(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleLookup()}
-              className="max-w-sm"
-            />
-            <Button
-              variant="secondary"
-              onClick={handleLookup}
-              disabled={lookupLoading}
-            >
-              {lookupLoading ? 'Searching...' : 'Search'}
-            </Button>
-          </div>
-          {lookupResult && (
-            <div className="mt-4 p-4 rounded-lg border bg-muted/30">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <span className="font-semibold text-primary text-sm">
-                      {lookupResult.name.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="font-medium">{lookupResult.name}</p>
-                    <p className="text-sm text-muted-foreground">{lookupResult.phone}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge className={tierBadgeClass[lookupResult.tier]}>
-                    {tierConfig[lookupResult.tier].label}
-                  </Badge>
-                  <div className="text-right">
-                    <p className="font-bold text-lg">{lookupResult.points.toLocaleString()}</p>
-                    <p className="text-xs text-muted-foreground">points</p>
-                  </div>
-                </div>
-              </div>
-              {/* Tier Progress */}
-              {(() => {
-                const progress = getTierProgress(lookupResult.points, lookupResult.tier)
-                const ptsNeeded = getPointsToNextTier(lookupResult.points, lookupResult.tier)
-                const nextTier = getNextTier(lookupResult.tier)
-                return (
-                  <div className="mt-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{tierConfig[lookupResult.tier].label}</span>
-                      {nextTier && <span>{ptsNeeded} pts to {tierConfig[nextTier].label}</span>}
-                      {!nextTier && <span>Max tier reached!</span>}
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {rules.map((rule) => {
+              const issued = rule.customerLoyalty.length
+              const redeemed = rule.customerLoyalty.filter((card) => card.redeemed).length
+              const stamps = rule.customerLoyalty.reduce((sum, card) => sum + card.stampsCount, 0)
+              return (
+                <Card key={rule.id}>
+                  <CardContent className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                          <Gift className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold">{rule.name}</p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">{rule.description || rule.rewardItemName}</p>
+                        </div>
+                      </div>
+                      <Badge variant={rule.isActive ? 'default' : 'secondary'}>{rule.isActive ? 'Active' : 'Paused'}</Badge>
                     </div>
-                    <Progress value={progress} className="h-2" />
-                  </div>
-                )
-              })()}
-            </div>
-          )}
-          {lookupResult === null && searchPhone && !lookupLoading && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No member found with that phone number
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Members Table */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-base">All Members</CardTitle>
-          <Badge variant="secondary">{members.length} members</Badge>
-        </CardHeader>
-        <CardContent>
-          {membersLoading ? (
-            <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
-          ) : isError ? (
-            <div className="flex items-center justify-center py-12">
-              <p className="text-sm text-destructive">Failed to load loyalty data. Please try again.</p>
-            </div>
-          ) : members.length === 0 ? (
-            <EmptyState icon={Users} title="No members yet" description="Add your first loyalty member to start building your program." action={<Button onClick={() => setMemberDialog(true)} size="sm"><Plus className="h-4 w-4 mr-1" />Add Member</Button>} />
-          ) : (
-            <div className="max-h-96 overflow-x-auto overflow-y-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead className="text-right">Points</TableHead>
-                    <TableHead>Tier</TableHead>
-                    <TableHead className="hidden md:table-cell">Joined</TableHead>
-                    <TableHead className="hidden lg:table-cell text-right">Total Spent</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {members.map((member) => {
-                    const progress = getTierProgress(member.points, member.tier)
-                    const ptsNeeded = getPointsToNextTier(member.points, member.tier)
-                    const nextTier = getNextTier(member.tier)
-                    const TierIcon = tierConfig[member.tier].icon
-
-                    return (
-                      <TableRow key={member.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                              <span className="font-semibold text-primary text-xs">
-                                {member.name.charAt(0).toUpperCase()}
-                              </span>
-                            </div>
-                            <div>
-                              <p className="font-medium text-sm">{member.name}</p>
-                              {member.email && (
-                                <p className="text-xs text-muted-foreground truncate max-w-[160px]">
-                                  {member.email}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm">{member.phone}</TableCell>
-                        <TableCell className="text-right">
-                          <span className="font-semibold">{member.points.toLocaleString()}</span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={tierBadgeClass[member.tier]}>
-                            <TierIcon className="h-3 w-3 mr-1" />
-                            {tierConfig[member.tier].label}
-                          </Badge>
-                          {/* Mini progress */}
-                          <div className="mt-1 w-full max-w-[80px]">
-                            <Progress value={progress} className="h-1" />
-                          </div>
-                          {nextTier && (
-                            <p className="text-[10px] text-muted-foreground mt-0.5">
-                              <ChevronUp className="h-2.5 w-2.5 inline mr-0.5" />
-                              {ptsNeeded} to {tierConfig[nextTier].label}
-                            </p>
-                          )}
-                        </TableCell>
-                        <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                          {member.joinDate
-                            ? formatDate(parseISO(member.joinDate), 'MMM d, yyyy')
-                            : '—'}
-                        </TableCell>
-                        <TableCell className="hidden lg:table-cell text-right font-medium">
-                          {format(member.totalSpent)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="sm">
-                                Points
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => openPointsDialog(member, 'ADD')}
-                              >
-                                <Plus className="h-4 w-4 mr-2 text-emerald-500" />
-                                Add Points
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => openPointsDialog(member, 'SUBTRACT')}
-                                disabled={member.points <= 0}
-                              >
-                                <Minus className="h-4 w-4 mr-2 text-red-500" />
-                                Redeem Points
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Create Member Dialog */}
-      <Dialog open={memberDialog} onOpenChange={setMemberDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5" />
-              Add New Member
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="member-name">Full Name *</Label>
-              <Input
-                id="member-name"
-                placeholder="John Kamau"
-                value={memberForm.name}
-                onChange={(e) =>
-                  setMemberForm({ ...memberForm, name: e.target.value })
-                }
-              />
-            </div>
-            <div>
-              <Label htmlFor="member-phone">Phone Number *</Label>
-              <Input
-                id="member-phone"
-                placeholder="+254712345678"
-                value={memberForm.phone}
-                onChange={(e) =>
-                  setMemberForm({ ...memberForm, phone: e.target.value })
-                }
-              />
-            </div>
-            <div>
-              <Label htmlFor="member-email">Email (optional)</Label>
-              <Input
-                id="member-email"
-                type="email"
-                placeholder="john@example.com"
-                value={memberForm.email}
-                onChange={(e) =>
-                  setMemberForm({ ...memberForm, email: e.target.value })
-                }
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMemberDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreateMember}
-              disabled={!memberForm.name || !memberForm.phone || createMember.isPending}
-            >
-              {createMember.isPending ? 'Adding...' : 'Add Member'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Points Adjustment Dialog */}
-      <Dialog open={pointsDialog} onOpenChange={setPointsDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {pointsForm.operation === 'ADD' ? (
-                <Plus className="h-5 w-5 text-emerald-500" />
-              ) : (
-                <Gift className="h-5 w-5 text-amber-500" />
-              )}
-              {pointsForm.operation === 'ADD' ? 'Add Points' : 'Redeem Points'}
-            </DialogTitle>
-          </DialogHeader>
-
-          {selectedMember && (
-            <div className="space-y-4">
-              {/* Member Info */}
-              <div className="p-3 rounded-lg bg-muted/50 flex items-center justify-between">
-                <div>
-                  <p className="font-medium">{selectedMember.name}</p>
-                  <p className="text-sm text-muted-foreground">{selectedMember.phone}</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-lg">{selectedMember.points.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">current points</p>
-                </div>
-              </div>
-
-              {/* Tier Progress */}
-              {(() => {
-                const progress = getTierProgress(selectedMember.points, selectedMember.tier)
-                const nextT = getNextTier(selectedMember.tier)
-                return (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">
-                        {tierConfig[selectedMember.tier].label} Tier
-                      </span>
-                      {nextT && (
-                        <span className="text-muted-foreground">
-                          {tierConfig[nextT].minPoints - selectedMember.points} pts to{' '}
-                          {tierConfig[nextT].label}
-                        </span>
-                      )}
-                      {!nextT && (
-                        <span className="text-muted-foreground">Max tier</span>
-                      )}
+                    <div className="mt-4 rounded-lg bg-muted/30 px-3 py-2">
+                      <p className="text-xs text-muted-foreground">Reward</p>
+                      <p className="text-sm font-medium">{rule.rewardItemName}</p>
+                      {rule.rewardItemDesc && <p className="mt-0.5 text-xs text-muted-foreground">{rule.rewardItemDesc}</p>}
+                      <p className="mt-2 text-xs text-muted-foreground">Earn {rule.requiredStamps} stamps to unlock</p>
                     </div>
-                    <Progress value={progress} className="h-2.5" />
-                  </div>
-                )
-              })()}
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <span>{issued} cards issued</span>
+                      <span>{stamps} stamps recorded</span>
+                      <span>{redeemed} redeemed</span>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2 border-t pt-3">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5"
+                        onClick={() => updateRule.mutate({ id: rule.id, isActive: !rule.isActive })}
+                        disabled={updateRule.isPending}
+                      >
+                        {rule.isActive ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                        {rule.isActive ? 'Pause card' : 'Reactivate'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1.5 text-muted-foreground hover:text-destructive"
+                        onClick={() => {
+                          if (window.confirm('Remove this card and its guest stamp records?')) deleteRule.mutate(rule.id)
+                        }}
+                        disabled={deleteRule.isPending}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </section>
 
-              {/* Operation Select */}
-              <div>
-                <Label>Operation</Label>
-                <Select
-                  value={pointsForm.operation}
-                  onValueChange={(v) =>
-                    setPointsForm({ ...pointsForm, operation: v as 'ADD' | 'SUBTRACT' })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+      <Dialog open={ruleDialogOpen} onOpenChange={setRuleDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create a loyalty card</DialogTitle>
+            <DialogDescription>Set the visit target and the reward guests will receive.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="loyalty-name">Card name</Label>
+              <Input id="loyalty-name" placeholder="Coffee regulars" value={ruleForm.name} onChange={(event) => setRuleForm({ ...ruleForm, name: event.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="loyalty-description">Description (optional)</Label>
+              <Textarea id="loyalty-description" rows={2} placeholder="A little thank-you for every visit." value={ruleForm.description} onChange={(event) => setRuleForm({ ...ruleForm, description: event.target.value })} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="loyalty-stamps">Stamps to complete</Label>
+                <Input id="loyalty-stamps" type="number" min={2} max={100} value={ruleForm.requiredStamps} onChange={(event) => setRuleForm({ ...ruleForm, requiredStamps: event.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Link a menu item (optional)</Label>
+                <Select value={ruleForm.menuItemId} onValueChange={(value) => setRuleForm({ ...ruleForm, menuItemId: value })}>
+                  <SelectTrigger><SelectValue placeholder="Any qualifying visit" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ADD">Add Points</SelectItem>
-                    <SelectItem value="SUBTRACT">Redeem / Subtract Points</SelectItem>
+                    <SelectItem value="none">Any qualifying visit</SelectItem>
+                    {menuItems.filter((item) => item.isAvailable).map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-
-              {/* Amount */}
-              <div>
-                <Label htmlFor="points-amount">
-                  Amount {pointsForm.operation === 'SUBTRACT' && `(max: ${selectedMember.points})`}
-                </Label>
-                <Input
-                  id="points-amount"
-                  type="number"
-                  min={1}
-                  max={
-                    pointsForm.operation === 'SUBTRACT'
-                      ? selectedMember.points
-                      : undefined
-                  }
-                  placeholder="100"
-                  value={pointsForm.amount || ''}
-                  onChange={(e) =>
-                    setPointsForm({
-                      ...pointsForm,
-                      amount: parseInt(e.target.value) || 0,
-                    })
-                  }
-                />
-              </div>
-
-              {/* Reason */}
-              <div>
-                <Label htmlFor="points-reason">Reason</Label>
-                <Input
-                  id="points-reason"
-                  placeholder="Purchase reward, birthday bonus, etc."
-                  value={pointsForm.reason}
-                  onChange={(e) =>
-                    setPointsForm({ ...pointsForm, reason: e.target.value })
-                  }
-                />
-              </div>
             </div>
-          )}
-
+            <div className="space-y-1.5">
+              <Label htmlFor="loyalty-reward">Reward name</Label>
+              <Input id="loyalty-reward" placeholder="Free cappuccino" value={ruleForm.rewardItemName} onChange={(event) => setRuleForm({ ...ruleForm, rewardItemName: event.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="loyalty-reward-description">Reward details (optional)</Label>
+              <Textarea id="loyalty-reward-description" rows={2} placeholder="One regular cappuccino, any day." value={ruleForm.rewardItemDesc} onChange={(event) => setRuleForm({ ...ruleForm, rewardItemDesc: event.target.value })} />
+            </div>
+          </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setPointsDialog(false)
-                setSelectedMember(null)
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleAdjustPoints}
-              disabled={pointsForm.amount <= 0 || adjustPoints.isPending}
-            >
-              {adjustPoints.isPending
-                ? 'Processing...'
-                : pointsForm.operation === 'ADD'
-                  ? 'Add Points'
-                  : 'Redeem Points'}
+            <Button variant="outline" onClick={() => setRuleDialogOpen(false)}>Cancel</Button>
+            <Button onClick={submitRule} disabled={createRule.isPending}>
+              {createRule.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+              Create card
             </Button>
           </DialogFooter>
         </DialogContent>
