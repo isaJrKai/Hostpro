@@ -7,6 +7,7 @@ type Page =
   | 'kitchen-display'
   | 'menu'
   | 'rooms'
+  | 'short-stays'
   | 'staff'
   | 'billing'
   | 'settings'
