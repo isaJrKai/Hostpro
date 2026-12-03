@@ -11,6 +11,8 @@ import { PUT as updateStockCountLines } from '../app/api/inventory/stock/count/[
 import { POST as switchVenue } from '../app/api/venues/switch/route'
 import { PUT as setStaffPin } from '../app/api/staff/set-pin/route'
 import { POST as stampLoyalty } from '../app/api/loyalty/route'
+import { PUT as updateOrderDetails, DELETE as deleteOrder } from '../app/api/orders/[id]/route'
+import { PUT as updateOrderStatus } from '../app/api/orders/[id]/status/route'
 
 const databaseTest = process.env.DATABASE_URL ? test : test.skip
 
@@ -448,6 +450,25 @@ databaseTest('loyalty stamps require one completed paid order in the active venu
       },
     })
 
+    const paidPendingOrder = await db.order.create({
+      data: {
+        businessId: businessA.id,
+        orderNumber: 'LPA-P-' + suffix.slice(0, 7),
+        type: 'DINE_IN',
+        status: 'CONFIRMED',
+        totalAmount: 100,
+        bill: {
+          create: {
+            billNumber: 'LPB-P-' + suffix.slice(0, 7),
+            guestName: 'Test guest',
+            businessId: businessA.id,
+            paymentStatus: 'PAID',
+            paidAt: new Date(),
+          },
+        },
+      },
+    })
+
     const foreignPaidOrder = await db.order.create({
       data: {
         businessId: businessB.id,
@@ -466,6 +487,36 @@ databaseTest('loyalty stamps require one completed paid order in the active venu
         },
       },
     })
+
+    const paidOrderParams = { params: Promise.resolve({ id: paidPendingOrder.id }) }
+    const paidOrderUpdate = await updateOrderDetails(
+      new NextRequest('http://localhost/api/orders/' + paidPendingOrder.id, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ staffNote: 'attempted post-payment edit' }),
+      }),
+      paidOrderParams,
+    )
+    expect(paidOrderUpdate.status).toBe(409)
+
+    const paidOrderCancellation = await updateOrderStatus(
+      new NextRequest('http://localhost/api/orders/' + paidPendingOrder.id + '/status', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ status: 'CANCELLED' }),
+      }),
+      paidOrderParams,
+    )
+    expect(paidOrderCancellation.status).toBe(409)
+
+    const paidOrderDeletion = await deleteOrder(
+      new NextRequest('http://localhost/api/orders/' + paidPendingOrder.id, {
+        method: 'DELETE',
+        headers,
+      }),
+      paidOrderParams,
+    )
+    expect(paidOrderDeletion.status).toBe(409)
 
     rateLimitPrefix = `loyalty-stamp:${businessA.id}:${user.id}:`
 
