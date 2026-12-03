@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { useAuth } from '@/store/auth'
 import { useCurrency } from '@/lib/format'
-import { format } from 'date-fns'
+import { format as formatDate } from 'date-fns'
 import {
   Trophy,
   Medal,
@@ -174,7 +174,7 @@ export default function LeaderboardPage() {
             Staff Leaderboard
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Top performing staff members — {format(new Date(), 'MMMM yyyy')}
+            Top performing staff members — {formatDate(new Date(), 'MMMM yyyy')}
           </p>
         </div>
 

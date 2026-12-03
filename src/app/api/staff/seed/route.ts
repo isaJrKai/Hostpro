@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
 import { hashPin } from '@/lib/auth'
-import { randomBytes } from 'crypto'
+import { randomInt } from 'crypto'
 
 function generatePin(): string {
   // Generate a random 4-digit PIN (no ambiguous chars like 0/O, 1/I)
   const chars = '23456789'
   let pin = ''
-  for (let i = 0; i < 4; i++) pin += chars[Math.floor(Math.random() * chars.length)]
+  for (let i = 0; i < 4; i++) pin += chars[randomInt(chars.length)]
   return pin
 }
 
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Staff already exist' }, { status: 409 })
     }
 
-    const created = []
+    const created: Array<{ id: string; name: string; role: string; staffCode: string | null }> = []
     const pinMap: Record<string, string> = {}
 
     for (let i = 0; i < DEMO_STAFF.length; i++) {

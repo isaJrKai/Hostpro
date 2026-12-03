@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { hashPin } from '@/lib/auth'
+import { randomInt } from 'crypto'
 import { requireRole } from '@/lib/api-auth'
 
 function generateStaffCode(): string {
   const chars = '0123456789'
   let code = ''
-  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)]
+  for (let i = 0; i < 4; i++) code += chars[randomInt(chars.length)]
   return 'EMP' + code
 }
 
@@ -61,10 +62,10 @@ export async function POST(request: NextRequest) {
 
     // Check for duplicate staff code
     let staffCode = generateStaffCode()
-    let codeExists = await db.staff.findUnique({ where: { staffCode } })
+    let codeExists = await db.staff.findFirst({ where: { businessId: session!.businessId, staffCode } })
     while (codeExists) {
       staffCode = generateStaffCode()
-      codeExists = await db.staff.findUnique({ where: { staffCode } })
+      codeExists = await db.staff.findFirst({ where: { businessId: session!.businessId, staffCode } })
     }
 
     // Check for duplicate email within business

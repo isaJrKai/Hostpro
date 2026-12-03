@@ -58,7 +58,7 @@ export async function PUT(
     }
 
     if (number && number !== existingRoom.number) {
-      const duplicateNumber = await db.room.findUnique({ where: { number } });
+      const duplicateNumber = await db.room.findFirst({ where: { businessId: session!.businessId, number } });
       if (duplicateNumber) {
         return NextResponse.json(
           { error: 'Room number already exists' },

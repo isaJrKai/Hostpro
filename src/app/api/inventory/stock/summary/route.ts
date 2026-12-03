@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     const categoryMap = new Map<string, { category: string; itemCount: number; totalValue: number }>()
 
     for (const sl of stockLevels) {
-      const value = sl.quantity * sl.item.costPerUnit
+      const value = Number(sl.quantity) * Number(sl.item.costPerUnit)
       totalStockValue += value
 
       const isLow = sl.quantity <= sl.item.reorderPoint && sl.item.reorderPoint > 0

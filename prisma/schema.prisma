@@ -704,5 +704,5 @@ model CustomerLoyalty {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  @@unique([customerPhone, ruleId])
+  @@unique([businessId, customerPhone, ruleId])
 }

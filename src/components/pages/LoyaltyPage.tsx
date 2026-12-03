@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { format, parseISO } from 'date-fns'
+import { format as formatDate, parseISO } from 'date-fns'
 import {
   Heart,
   Crown,
@@ -510,7 +510,7 @@ export default function LoyaltyPage() {
                         </TableCell>
                         <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
                           {member.joinDate
-                            ? format(parseISO(member.joinDate), 'MMM d, yyyy')
+                            ? formatDate(parseISO(member.joinDate), 'MMM d, yyyy')
                             : '—'}
                         </TableCell>
                         <TableCell className="hidden lg:table-cell text-right font-medium">

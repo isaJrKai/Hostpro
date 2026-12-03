@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useNavigation } from '@/store/navigation'
+import { useNavigation, type Page } from '@/store/navigation'
 import { motion } from 'framer-motion'
 import {
   DollarSign, ShoppingCart, BedDouble, Users, ClipboardList, ArrowRight,
@@ -58,7 +58,7 @@ function WidgetSkeleton() {
 
 // ── Quick Action ────────────────────────────────────────────────────────────
 
-function QuickAction({ icon: Icon, label, page, color = 'text-amber-600' }: { icon: React.ElementType; label: string; page: string; color?: string }) {
+function QuickAction({ icon: Icon, label, page, color = 'text-amber-600' }: { icon: React.ElementType; label: string; page: Page; color?: string }) {
   const nav = useNavigation()
   return (
     <Button
@@ -136,7 +136,7 @@ export default function RoleDashboard() {
     queryFn: () => apiFetch('/api/rooms/reservations').then(r => r.json()),
   })
 
-  const isHotel = business?.type?.includes('HOTEL')
+  const isHotel = !!business?.type?.includes('HOTEL')
   const isBar = business?.type === 'BAR' || business?.type === 'HOTEL_RESTAURANT_BAR'
   const isRestaurant = business?.type?.includes('RESTAURANT') || business?.type === 'BAR'
 
@@ -177,7 +177,7 @@ export default function RoleDashboard() {
   const renderWidgets = () => {
     switch (role) {
       case 'OWNER': return <OwnerWidgets d={d} format={format} recentOrders={recentOrders} unpaidBills={unpaidBills} statusColor={statusColor} isHotel={isHotel} />
-      case 'MANAGER': return <ManagerWidgets d={d} format={format} pendingHk={pendingHk} urgentHk={urgentHk} isHotel={isHotel} />
+      case 'MANAGER': return <ManagerWidgets d={d} format={format} pendingHk={pendingHk} urgentHk={urgentHk} statusColor={statusColor} isHotel={isHotel} />
       case 'RECEPTIONIST': return <ReceptionistWidgets d={d} format={format} vacantRooms={vacantRooms} todayReservations={todayReservations} />
       case 'BARTENDER': return <BartenderWidgets d={d} format={format} barOrders={barOrders} statusColor={statusColor} />
       case 'WAITER': return <WaiterWidgets d={d} format={format} rooms={rooms} kitchenOrders={kitchenOrders} readyOrders={readyOrders} statusColor={statusColor} />
@@ -261,8 +261,8 @@ function OwnerWidgets({ d, format, recentOrders, unpaidBills, statusColor, isHot
 
 // ── MANAGER ─────────────────────────────────────────────────────────────────
 
-function ManagerWidgets({ d, format, pendingHk, urgentHk, isHotel }: {
-  d: DashboardData; format: (n: number) => string; pendingHk: HousekeepingTask[]; urgentHk: HousekeepingTask[]; isHotel: boolean
+function ManagerWidgets({ d, format, pendingHk, urgentHk, statusColor, isHotel }: {
+  d: DashboardData; format: (n: number) => string; pendingHk: HousekeepingTask[]; urgentHk: HousekeepingTask[]; statusColor: Record<string, string>; isHotel: boolean
 }) {
   return (
     <>

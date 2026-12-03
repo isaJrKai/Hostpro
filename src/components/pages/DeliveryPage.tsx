@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { format, parseISO, formatDistanceToNow } from 'date-fns'
+import { format as formatDate, parseISO, formatDistanceToNow } from 'date-fns'
 import { useCurrency } from '@/lib/format'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api-client'
@@ -344,7 +344,7 @@ export default function DeliveryPage() {
         if (d.status !== 'DELIVERED') return false
         try {
           return (
-            format(parseISO(d.updatedAt || d.createdAt), 'yyyy-MM-dd') ===
+            formatDate(parseISO(d.updatedAt || d.createdAt), 'yyyy-MM-dd') ===
             format(new Date(), 'yyyy-MM-dd')
           )
         } catch {

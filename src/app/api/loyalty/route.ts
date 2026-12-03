@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const punchCards = await Promise.all(
       rules.map(async (rule) => {
         let loyalty = await db.customerLoyalty.findFirst({
-          where: { customerPhone: phone, ruleId: rule.id },
+          where: { businessId: session.businessId, customerPhone: phone, ruleId: rule.id },
         })
 
         return {
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     let loyalty = await db.customerLoyalty.findFirst({
-      where: { customerPhone, ruleId },
+      where: { businessId: session.businessId, customerPhone, ruleId },
     })
 
     if (loyalty) {
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
       })
     } else {
       loyalty = await db.customerLoyalty.create({
-        data: { customerPhone, ruleId, stampsCount: 1 },
+        data: { customerPhone, ruleId, businessId: session.businessId, stampsCount: 1 },
       })
     }
 

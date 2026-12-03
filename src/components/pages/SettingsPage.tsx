@@ -51,6 +51,7 @@ import {
 // ---------------------------------------------------------------------------
 
 interface AppSettings {
+  venueCode?: string
   hotelName: string
   hotelAddress: string
   hotelPhone: string
