@@ -100,6 +100,11 @@ function isValidDate(value: string): boolean {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function unescapeICalText(value: string): string {
+  return value.replace(/\\\\[nN]/g, '\\n').replace(/\\\\,/g, ',')
+    .replace(/\\\\;/g, ';').replace(/\\\\\\\\/g, '\\\\');
+}
+
 function extractICalDate(value: string): string {
   const match = value.match(/^(\d{4})(\d{2})(\d{2})(?:T\d{6}Z?)?$/i);
   if (!match) throw new Error('Invalid or missing iCal event date.');
@@ -173,7 +178,7 @@ export function parseCalendarFeed(input: string): CalendarEvent[] {
       }
       if (endDate <= startDate) throw new Error('Calendar event end must be after its start.');
       seen.add(uid);
-      events.push({ uid, summary: fields.get('SUMMARY') ?? '', startDate, endDate });
+      events.push({ uid, summary: unescapeICalText(fields.get('SUMMARY') ?? ''), startDate, endDate });
       continue;
     }
 
