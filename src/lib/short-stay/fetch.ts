@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import * as https from 'node:https';
+import type { IncomingHttpHeaders } from 'node:http';
 import { normalizeCalendarFeedUrl } from './calendar';
 
 const MAX_BYTES = 2_000_000;
@@ -55,7 +56,7 @@ async function resolvePinnedPublicIPv4(hostname: string): Promise<string> {
 
 interface FetchResult {
   status: number;
-  headers: https.IncomingMessage['headers'];
+  headers: IncomingHttpHeaders;
   body: string;
 }
 
