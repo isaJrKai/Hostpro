@@ -91,6 +91,7 @@ const RESTAURANT_PAGES: NavItemDef[] = [
 const HOTEL_PAGES: NavItemDef[] = [
   { page: 'dashboard', label: 'Dashboard', group: 'Main' },
   { page: 'rooms', label: 'Rooms', group: 'Management' },
+  { page: 'short-stays', label: 'Short stays', group: 'Hotel' },
   { page: 'reservations', label: 'Reservations', group: 'Hotel' },
   { page: 'housekeeping', label: 'Housekeeping', group: 'Hotel' },
   { page: 'staff', label: 'Staff', group: 'Management' },

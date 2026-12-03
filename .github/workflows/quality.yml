@@ -30,6 +30,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/hostpro?schema=public
+      RUN_DATABASE_INTEGRATION_TESTS: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,7 +53,7 @@ jobs:
         run: bunx prisma generate
 
       - name: Apply schema to disposable CI database
-        run: bunx prisma db push --skip-generate
+        run: bunx prisma migrate deploy
 
       - name: Security and rate-limit tests
         run: bun run test

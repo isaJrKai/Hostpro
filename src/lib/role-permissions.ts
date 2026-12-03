@@ -12,10 +12,10 @@ const ROLE_ALLOWED_PAGES: Record<WorkspaceRole, Page[]> = {
   BARTENDER: ['pos', 'tables', 'menu'],
   KITCHEN: ['kitchen-display', 'menu', 'inventory'],
   HOUSEKEEPING: ['rooms', 'housekeeping'],
-  RECEPTIONIST: ['rooms', 'reservations', 'billing', 'housekeeping'],
+  RECEPTIONIST: ['rooms', 'short-stays', 'reservations', 'billing', 'housekeeping'],
   MANAGER: [
     'dashboard', 'pos', 'tables', 'kitchen-display', 'menu',
-    'rooms', 'reservations', 'housekeeping',
+    'rooms', 'short-stays', 'reservations', 'housekeeping',
     'staff', 'billing', 'inventory',
     'reports', 'leaderboard', 'feedback',
     'promotions', 'events', 'loyalty', 'flash-sale', 'delivery', 'ad-platform',

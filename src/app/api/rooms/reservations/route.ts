@@ -75,18 +75,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const overlapping = await db.roomReservation.findFirst({
-      where: {
-        roomId,
-        businessId: session.businessId,
-        status: { in: ['CONFIRMED', 'CHECKED_IN'] },
-        checkIn: { lt: checkOutDate },
-        checkOut: { gt: checkInDate },
-      },
-      select: { id: true },
-    })
-    if (overlapping) return NextResponse.json({ error: 'This room is already reserved for part of those dates' }, { status: 409 })
-
     // Calculate total amount (days * roomType.basePrice)
     const days = differenceInDays(checkOutDate, checkInDate);
     if (days <= 0) {
@@ -96,30 +84,53 @@ export async function POST(request: NextRequest) {
       );
     }
     const totalAmount = days * Number(room.type.basePrice);
+    const lockKey = 'room:' + session!.businessId + ':' + roomId;
 
-    const reservation = await db.roomReservation.create({
-      data: {
-        guestName,
-        guestEmail: guestEmail ?? null,
-        guestPhone: guestPhone ?? null,
-        roomId,
-        checkIn: checkInDate,
-        checkOut: checkOutDate,
-        adults: adults ?? 1,
-        children: children ?? 0,
-        notes: notes ?? null,
-        totalAmount,
-        businessId: session!.businessId,
-      },
-      include: {
-        room: {
-          include: { type: true },
+    // Serialize overlap-check + insert for this room. This closes the race
+    // where two receptionists could both pass a preflight query concurrently.
+    const reservation = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
+      const overlapping = await tx.roomReservation.findFirst({
+        where: {
+          roomId,
+          businessId: session!.businessId,
+          status: { in: ['CONFIRMED', 'CHECKED_IN'] },
+          checkIn: { lt: checkOutDate },
+          checkOut: { gt: checkInDate },
         },
-      },
-    });
+        select: { id: true },
+      });
+      if (overlapping) return null;
 
+      return tx.roomReservation.create({
+        data: {
+          guestName,
+          guestEmail: guestEmail ?? null,
+          guestPhone: guestPhone ?? null,
+          roomId,
+          checkIn: checkInDate,
+          checkOut: checkOutDate,
+          adults: adults ?? 1,
+          children: children ?? 0,
+          notes: notes ?? null,
+          totalAmount,
+          businessId: session!.businessId,
+        },
+        include: { room: { include: { type: true } } },
+      });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 15_000 });
+
+    if (!reservation) {
+      return NextResponse.json({ error: 'This room is already reserved for part of those dates' }, { status: 409 });
+    }
     return NextResponse.json(reservation, { status: 201 });
   } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && String(error.code) === 'P2034') {
+      return NextResponse.json(
+        { error: 'This room reservation changed concurrently. Refresh the calendar and try again.' },
+        { status: 409 }
+      );
+    }
     console.error('Error creating room reservation:', error);
     return NextResponse.json(
       { error: 'Failed to create room reservation' },

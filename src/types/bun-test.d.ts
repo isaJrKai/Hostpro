@@ -8,13 +8,22 @@ declare module 'bun:test' {
 
   export function describe(name: string, callback: () => void): void
 
-  export function expect(actual: unknown): {
+  type Matcher = {
     toBe(expected: unknown): void
+    toEqual(expected: unknown): void
+    toMatchObject(expected: object): void
     toHaveLength(expected: number): void
+    toContain(expected: unknown): void
+    toThrow(expected?: string | RegExp): void
     not: {
       toBe(expected: unknown): void
+      toEqual(expected: unknown): void
+      toMatchObject(expected: object): void
       toHaveLength(expected: number): void
       toContain(expected: unknown): void
+      toThrow(expected?: string | RegExp): void
     }
   }
+
+  export function expect(actual: unknown): Matcher
 }
