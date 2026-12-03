@@ -3,6 +3,7 @@ import { z } from 'zod/v4'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/api-auth'
 import { hashSessionToken, validateSession } from '@/lib/auth'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 export async function POST(request: NextRequest) {
   const { session, response } = await requireAuth(request)
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
 
     const nextSession = await validateSession(session!.token)
     if (!nextSession) return NextResponse.json({ error: 'Unable to activate that venue' }, { status: 403 })
-    return NextResponse.json({ session: nextSession })
+    return withSessionCookie({ session: clientSafeSession(nextSession) }, nextSession)
   } catch (error) {
     console.error('Venue switch error:', error)
     return NextResponse.json({ error: 'Failed to switch venue' }, { status: 500 })
