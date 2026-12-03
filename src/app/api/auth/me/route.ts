@@ -3,7 +3,7 @@ import { validateSession } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.headers.get('authorization')?.replace('Bearer ', '')
+    const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '')
 
     if (!token) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
