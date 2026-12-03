@@ -262,6 +262,7 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
   let organizationId: string | null = null
   let businessId: string | null = null
   let userId: string | null = null
+  let staffId: string | null = null
 
   try {
     const organization = await db.organization.create({ data: { name: 'Staff PIN Test ' + suffix } })
@@ -303,6 +304,7 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
         status: 'ACTIVE',
       },
     })
+    staffId = staff.id
     const staffSession = await createStaffSession({
       id: staff.id,
       role: staff.role,
@@ -328,6 +330,10 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
     expect(verifyPin('604281', stored?.pinHash ?? '')).toBe(true)
     expect(await validateSession(staffSession.token)).toBeNull()
   } finally {
+    if (staffId) {
+      await db.session.deleteMany({ where: { staffId } })
+      await db.staff.deleteMany({ where: { id: staffId } })
+    }
     if (userId) await db.user.deleteMany({ where: { id: userId } })
     if (businessId) await db.business.deleteMany({ where: { id: businessId } })
     if (organizationId) await db.organization.deleteMany({ where: { id: organizationId } })
