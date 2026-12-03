@@ -126,7 +126,8 @@ export async function POST(request: NextRequest) {
         orderNumber,
         tableId: tableId ?? null,
         type,
-        staffNote: staffNote ?? null,
+        // Public guests may add item notes, but cannot write internal staff-only notes.
+        staffNote: context.isPublic ? null : staffNote ?? null,
         totalAmount,
         businessId,
         ...(trackingTokenHash ? { trackingTokenHash } : {}),
