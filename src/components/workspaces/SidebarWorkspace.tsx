@@ -20,6 +20,7 @@ const POSPage = dynamic(() => import('@/components/pages/POSPage'), { ssr: false
 const TablesPage = dynamic(() => import('@/components/pages/TablesPage'), { ssr: false })
 const MenuPage = dynamic(() => import('@/components/pages/MenuPage'), { ssr: false })
 const RoomsPage = dynamic(() => import('@/components/pages/RoomsPage'), { ssr: false })
+const ShortStaysPage = dynamic(() => import('@/components/pages/ShortStaysPage'), { ssr: false })
 const StaffPage = dynamic(() => import('@/components/pages/StaffPage'), { ssr: false })
 const BillingPage = dynamic(() => import('@/components/pages/BillingPage'), { ssr: false })
 const ReportsPage = dynamic(() => import('@/components/pages/ReportsPage'), { ssr: false })
@@ -44,6 +45,7 @@ const pageLabels: Record<string, string> = {
   tables: 'Tables',
   menu: 'Menu Management',
   rooms: 'Room Management',
+  'short-stays': 'Short-stay Properties',
   staff: 'Staff Management',
   billing: 'Billing & Payments',
   reports: 'Reports & Analytics',
@@ -115,6 +117,7 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
       case 'tables': return <TablesPage />
       case 'menu': return <MenuPage />
       case 'rooms': return <RoomsPage />
+      case 'short-stays': return <ShortStaysPage />
       case 'staff': return <StaffPage />
       case 'billing': return <BillingPage />
       case 'reports': return <ReportsPage />
