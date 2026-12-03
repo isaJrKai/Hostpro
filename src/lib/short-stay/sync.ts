@@ -64,7 +64,7 @@ export async function syncShortStayCalendarFeed(feedId: string, businessId: stri
     const result = await db.$transaction(async (tx) => {
       // Same advisory lock as reservation creation. A booking cannot slip
       // between checking the current blocks and replacing the calendar snapshot.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
       const currentFeed = await tx.shortStayCalendarFeed.findFirst({
         where: { id: feed.id, businessId: feed.businessId, isActive: true, syncLeaseUntil: leaseUntil },
         select: { id: true },
