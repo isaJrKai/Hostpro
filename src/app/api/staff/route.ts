@@ -59,12 +59,17 @@ export async function POST(request: NextRequest) {
       pinHash = hashPin(pin)
     }
 
-    // Check for duplicate staff code
+    // Check for duplicate staff code (unique per business, not globally:
+    // another business's EMP0001 does not block this business's code)
     let staffCode = generateStaffCode()
-    let codeExists = await db.staff.findUnique({ where: { staffCode } })
+    let codeExists = await db.staff.findFirst({
+      where: { staffCode, businessId: session.businessId },
+    })
     while (codeExists) {
       staffCode = generateStaffCode()
-      codeExists = await db.staff.findUnique({ where: { staffCode } })
+      codeExists = await db.staff.findFirst({
+        where: { staffCode, businessId: session.businessId },
+      })
     }
 
     // Check for duplicate email within business

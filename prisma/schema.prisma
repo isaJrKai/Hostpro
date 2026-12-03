@@ -156,7 +156,7 @@ model Staff {
   hireDate       DateTime    @default(now())
   hourlyRate     Decimal?    @db.Decimal(10, 2)
   pinHash        String?
-  staffCode      String?     @unique
+  staffCode      String?
   businessId     String
   business       Business    @relation(fields: [businessId], references: [id])
   createdAt      DateTime    @default(now())
@@ -164,6 +164,9 @@ model Staff {
   sessions       Session[]
   receivedKudos  StaffKudos[]
   kudos          Kudos[]
+
+  // Staff codes are unique per business, not across the whole database.
+  @@unique([businessId, staffCode], map: "Staff_businessId_staffCode_key")
 }
 
 // =====================================================================
@@ -236,7 +239,7 @@ model TableReservation {
 
 model Order {
   id              String       @id @default(cuid())
-  orderNumber     String       @unique
+  orderNumber     String
   // Random token that lets a customer track exactly one order without
   // being able to enumerate other customers' orders.
   trackingToken   String?      @unique
@@ -258,6 +261,9 @@ model Order {
   totalAmount     Decimal     @db.Decimal(10, 2) @default(0)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+
+  // Order numbers are unique per business, not across the whole database.
+  @@unique([businessId, orderNumber], map: "Order_businessId_orderNumber_key")
 }
 
 model OrderItem {
@@ -280,7 +286,7 @@ model OrderItem {
 
 model Bill {
   id            String     @id @default(cuid())
-  billNumber    String     @unique
+  billNumber    String
   type          String     @default("RESTAURANT") // RESTAURANT, BAR, HOTEL, MINIBAR
   guestName     String
   businessId    String
@@ -295,6 +301,9 @@ model Bill {
   paymentStatus String     @default("UNPAID") // UNPAID, PARTIAL, PAID
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  // Bill numbers are unique per business, not across the whole database.
+  @@unique([businessId, billNumber], map: "Bill_businessId_billNumber_key")
 }
 
 model BillItem {
@@ -329,7 +338,7 @@ model RoomType {
 
 model Room {
   id           String             @id @default(cuid())
-  number       String             @unique
+  number       String
   floor        Int                @default(1)
   typeId       String
   type         RoomType           @relation(fields: [typeId], references: [id])
@@ -340,6 +349,9 @@ model Room {
   housekeeping HousekeepingTask[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
+
+  // Room numbers are unique per business, not across the whole database.
+  @@unique([businessId, number], map: "Room_businessId_number_key")
 }
 
 model RoomReservation {
@@ -659,8 +671,8 @@ model LoyaltyRule {
   rewardItemName  String
   rewardItemDesc  String?
   isActive        Boolean          @default(true)
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime         @default(now())
   customerLoyalty CustomerLoyalty[]
 }
 
