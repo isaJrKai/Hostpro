@@ -10,7 +10,7 @@ import { useAppConfig } from '@/store/app-config'
 import { canAccessPage, getRoleHome } from '@/lib/role-permissions'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LogOut } from 'lucide-react'
+import { ArrowLeft, LogOut } from 'lucide-react'
 import { apiFetch } from '@/lib/api-client'
 import { VenueSwitcher } from '@/components/workspaces/VenueSwitcher'
 import { useState } from 'react'
@@ -71,6 +71,7 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
   const { currentPage, setCurrentPage } = useNavigation()
   const { isLoaded, isOnboarded, setConfig, navigation } = useAppConfig()
   const { session, logout } = useAuth()
+  const workspaceHome = getRoleHome(role, navigation.map((item) => item.page))
 
   // Fetch app config (navigation, business info)
   const fetchConfig = useCallback(async () => {
@@ -142,6 +143,17 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
+          {currentPage !== workspaceHome && (
+            <button
+              type="button"
+              onClick={() => setCurrentPage(workspaceHome)}
+              aria-label="Back to workspace home"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back</span>
+            </button>
+          )}
           <h1 className="text-base sm:text-lg font-semibold truncate">
             {pageLabels[currentPage] || 'Dashboard'}
           </h1>
