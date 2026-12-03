@@ -2,7 +2,7 @@ import { randomBytes, createHash } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { format } from 'date-fns'
-import { requireAuth, resolveVenueContext } from '@/lib/api-auth'
+import { requireRole, resolveVenueContext } from '@/lib/api-auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
 
@@ -19,7 +19,7 @@ const createOrderSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'WAITER', 'BARTENDER', 'KITCHEN'])
     if (response) return response
 
     const { searchParams } = new URL(request.url)
