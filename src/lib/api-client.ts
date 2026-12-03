@@ -13,10 +13,10 @@ export function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (token) {
+  if (token?.trim()) {
     headers.set('Authorization', `Bearer ${token}`)
   }
-  return fetch(url, { ...init, headers })
+  return fetch(url, { ...init, headers, credentials: init?.credentials ?? 'same-origin' })
 }
 
 /**
