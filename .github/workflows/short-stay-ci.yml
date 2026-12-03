@@ -21,7 +21,14 @@ on:
     branches: [feat/short-stay-calendar-foundation]
     paths:
       - "src/lib/short-stay/**"
+      - "src/app/api/short-stays/**"
+      - "src/app/api/public/short-stay-calendar/**"
+      - "src/app/api/cron/short-stay-sync/**"
+      - "src/app/api/rooms/reservations/route.ts"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
       - "docs/SHORT_STAY_CALENDAR_ADAPTATION.md"
+      - "docs/SHORT_STAY_OPERATIONS.md"
       - "THIRD_PARTY_NOTICES.md"
       - "bun.lock"
       - "package.json"
