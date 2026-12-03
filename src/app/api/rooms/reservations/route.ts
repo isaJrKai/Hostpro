@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     // Serialize overlap-check + insert for this room. This closes the race
     // where two receptionists could both pass a preflight query concurrently.
     const reservation = await db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
       const overlapping = await tx.roomReservation.findFirst({
         where: {
           roomId,
