@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { verifyPin, hashPin, needsPinRehash, createStaffSession } from '@/lib/auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 const staffLoginSchema = z.object({
   venueCode: z.string().trim().length(6),
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       businessId: staff.businessId || business.id,
     })
 
-    return NextResponse.json({ session })
+    return withSessionCookie({ session: clientSafeSession(session) }, session)
   } catch (error) {
     console.error('Staff login error:', error)
     return NextResponse.json({ error: 'Login failed' }, { status: 500 })
