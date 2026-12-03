@@ -142,7 +142,13 @@ databaseTest('short-stay properties are tenant-isolated and simultaneous overlap
       booking('Concurrent guest B'),
     ]);
     const statuses = simultaneous.map((response) => response.status).sort((a, b) => a - b);
-    expect(statuses).toEqual([201, 409]);
+    if (statuses[0] !== 201 || statuses[1] !== 409) {
+      const details = await Promise.all(simultaneous.map(async (response) => ({
+        status: response.status,
+        body: await response.clone().json().catch(() => null),
+      })));
+      throw new Error('Concurrent booking outcomes were unexpected: ' + JSON.stringify(details));
+    }
 
     const winningResponse = simultaneous.find((response) => response.status === 201);
     if (!winningResponse) throw new Error('No concurrent booking succeeded.');
@@ -166,6 +172,71 @@ databaseTest('short-stay properties are tenant-isolated and simultaneous overlap
     expect(checkoutResponse.status).toBe(200);
     const finalStay = await checkoutResponse.json() as { status: string };
     expect(finalStay.status).toBe('CHECKED_OUT');
+
+    // The SQL trigger must reject direct DB writes that bypass the API.
+    const directStayData = {
+      businessId: businessA.id,
+      propertyId: localProperty.id,
+      guestName: 'Direct database stay',
+      checkIn: new Date('2027-05-01T00:00:00.000Z'),
+      checkOut: new Date('2027-05-04T00:00:00.000Z'),
+      nightlyRate: 100,
+      cleaningFee: 0,
+      totalAmount: 300,
+      status: 'CONFIRMED',
+      source: 'HOSTPRO',
+    };
+    await db.shortStayReservation.create({ data: directStayData });
+    let duplicateDirectWriteRejected = false;
+    try {
+      await db.shortStayReservation.create({
+        data: {
+          ...directStayData,
+          guestName: 'Overlapping direct database stay',
+          checkIn: new Date('2027-05-02T00:00:00.000Z'),
+          checkOut: new Date('2027-05-03T00:00:00.000Z'),
+        },
+      });
+    } catch {
+      duplicateDirectWriteRejected = true;
+    }
+    expect(duplicateDirectWriteRejected).toBe(true);
+
+    const feed = await db.shortStayCalendarFeed.create({
+      data: {
+        businessId: businessA.id,
+        propertyId: localProperty.id,
+        platform: 'OTHER',
+        label: 'Trigger integration test feed',
+        urlCiphertext: 'test-only-encrypted-value',
+        urlHash: randomBytes(32).toString('hex'),
+        lastStatus: 'SUCCESS',
+      },
+    });
+    await db.shortStayCalendarEvent.create({
+      data: {
+        feedId: feed.id,
+        businessId: businessA.id,
+        propertyId: localProperty.id,
+        externalUid: 'trigger-test-' + suffix,
+        startDate: new Date('2027-05-10T00:00:00.000Z'),
+        endDate: new Date('2027-05-13T00:00:00.000Z'),
+      },
+    });
+    let importedBlockWriteRejected = false;
+    try {
+      await db.shortStayReservation.create({
+        data: {
+          ...directStayData,
+          guestName: 'Stay conflicting with imported iCal block',
+          checkIn: new Date('2027-05-11T00:00:00.000Z'),
+          checkOut: new Date('2027-05-12T00:00:00.000Z'),
+        },
+      });
+    } catch {
+      importedBlockWriteRejected = true;
+    }
+    expect(importedBlockWriteRejected).toBe(true);
 
     const invalidTransition = await updateReservation(apiRequest(
       'http://localhost/api/short-stays/reservations/' + winningStay.id,
