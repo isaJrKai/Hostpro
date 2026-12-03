@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     const where: Record<string, unknown> = { businessId: session.businessId }
 
-    if (!includeArchived) {
+    if (!includeArchived || session.role === 'KITCHEN') {
       where.isArchived = false
     }
 
@@ -31,11 +31,9 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const include: Record<string, unknown> = {
-      category: true,
-      unit: true,
-      supplier: true,
-    }
+    const include: Record<string, unknown> = session.role === 'KITCHEN'
+      ? { category: true, unit: true }
+      : { category: true, unit: true, supplier: true }
 
     if (locationId) {
       const location = await db.location.findFirst({
@@ -56,7 +54,10 @@ export async function GET(request: NextRequest) {
       orderBy: { name: 'asc' },
     })
 
-    return NextResponse.json(items)
+    const safeItems = session.role === 'KITCHEN'
+      ? items.map(({ costPerUnit: _costPerUnit, sellingPrice: _sellingPrice, supplier: _supplier, ...item }) => item)
+      : items
+    return NextResponse.json(safeItems)
   } catch (error) {
     console.error('Error fetching inventory items:', error)
     return NextResponse.json({ error: 'Failed to fetch inventory items' }, { status: 500 })
