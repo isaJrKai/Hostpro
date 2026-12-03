@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { verifyGitHubActionsOidcToken } from './github-oidc';
 
@@ -10,8 +10,7 @@ const signingJwk = {
   use: 'sig',
 } as JsonWebKey & { kid: string; alg: string; use: string };
 
-const originalFetch = globalThis.fetch;
-globalThis.fetch = (async () => new Response(JSON.stringify({ keys: [signingJwk] }), {
+const mockGitHubFetch = (async () => new Response(JSON.stringify({ keys: [signingJwk] }), {
   status: 200,
   headers: { 'content-type': 'application/json' },
 })) as typeof fetch;
@@ -37,13 +36,9 @@ function createToken(overrides: Record<string, unknown> = {}): string {
   return `${input}.${sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
 }
 
-afterAll(() => {
-  globalThis.fetch = originalFetch;
-});
-
 describe('GitHub Actions cron identity', () => {
   test('accepts a token from the exact HostPro scheduled workflow on main', async () => {
-    expect(await verifyGitHubActionsOidcToken(createToken())).toBe(true);
+    expect(await verifyGitHubActionsOidcToken(createToken(), Date.now(), mockGitHubFetch)).toBe(true);
   });
 
   test('rejects other repositories, branches, workflow files and events', async () => {
@@ -55,16 +50,16 @@ describe('GitHub Actions cron identity', () => {
       { event_name: 'pull_request' },
       { aud: 'some-other-service' },
     ]) {
-      expect(await verifyGitHubActionsOidcToken(createToken(overrides))).toBe(false);
+      expect(await verifyGitHubActionsOidcToken(createToken(overrides), Date.now(), mockGitHubFetch)).toBe(false);
     }
   });
 
   test('rejects malformed tokens and invalid signatures', async () => {
-    expect(await verifyGitHubActionsOidcToken('not-a-jwt')).toBe(false);
+    expect(await verifyGitHubActionsOidcToken('not-a-jwt', Date.now(), mockGitHubFetch)).toBe(false);
     const token = createToken();
     const parts = token.split('.');
     const replacement = parts[2][0] === 'A' ? 'B' : 'A';
     parts[2] = replacement + parts[2].slice(1);
-    expect(await verifyGitHubActionsOidcToken(parts.join('.'))).toBe(false);
+    expect(await verifyGitHubActionsOidcToken(parts.join('.'), Date.now(), mockGitHubFetch)).toBe(false);
   });
 });
