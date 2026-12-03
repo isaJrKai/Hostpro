@@ -52,8 +52,8 @@ export async function PUT(
         ...(parsed.data.discount !== undefined && { discount: parsed.data.discount }),
         ...(categories !== undefined && { categories: JSON.stringify(categories) ?? '[]' }),
         ...(parsed.data.sponsorText !== undefined && { sponsorText: parsed.data.sponsorText }),
-        ...(startsAt !== undefined && { startsAt: startDate }),
-        ...(endsAt !== undefined && { endsAt: endDate }),
+        ...(startsAt !== undefined && { startsAt: new Date(startsAt) }),
+        ...(endsAt !== undefined && { endsAt: new Date(endsAt) }),
         ...(parsed.data.isActive !== undefined && { isActive: parsed.data.isActive }),
       },
     })
