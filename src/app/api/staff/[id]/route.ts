@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+
+const updateStaffSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().email().max(200).or(z.literal('')).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  role: z.enum(['MANAGER', 'RECEPTIONIST', 'BARTENDER', 'SERVER', 'CHEF', 'HOUSEKEEPER', 'MAINTENANCE']).optional(),
+  department: z.enum(['MANAGEMENT', 'FRONT_DESK', 'BAR', 'RESTAURANT', 'KITCHEN', 'HOUSEKEEPING', 'MAINTENANCE', 'GENERAL']).optional(),
+  status: z.enum(['ACTIVE', 'ON_LEAVE', 'INACTIVE']).optional(),
+  hireDate: z.string().optional(),
+  hourlyRate: z.number().finite().min(0).nullable().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, { message: 'At least one staff field is required' });
 
 const STAFF_FIELDS = {
   id: true,
@@ -50,11 +63,12 @@ export async function PUT(
     if (response) return response
 
     const { id } = await params
-    const body = await request.json()
-    const { name, email, phone, role, department, status, hireDate, hourlyRate } = body
+    const parsed = updateStaffSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid staff details', details: parsed.error.issues }, { status: 400 })
+    const { name, email, phone, role, department, status, hireDate, hourlyRate } = parsed.data
 
-    const existingStaff = await db.staff.findUnique({ where: { id } })
-    if (!existingStaff || existingStaff.businessId !== session.businessId) {
+    const existingStaff = await db.staff.findFirst({ where: { id, businessId: session.businessId } })
+    if (!existingStaff) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     }
 
@@ -68,20 +82,23 @@ export async function PUT(
       }
     }
 
-    const staff = await db.staff.update({
-      where: { id },
-      data: {
-        ...(name && { name }),
-        ...(email !== undefined && { email }),
-        ...(phone !== undefined && { phone }),
-        ...(role && { role }),
-        ...(department && { department }),
-        ...(status && { status }),
-        ...(hireDate && { hireDate: new Date(hireDate) }),
-        ...(hourlyRate !== undefined && { hourlyRate: typeof hourlyRate === 'number' ? hourlyRate : parseFloat(hourlyRate) }),
-      },
-      select: STAFF_FIELDS,
-    })
+    const data = {
+      ...(name !== undefined && { name }),
+      ...(email !== undefined && { email: email || null }),
+      ...(phone !== undefined && { phone }),
+      ...(role !== undefined && { role }),
+      ...(department !== undefined && { department }),
+      ...(status !== undefined && { status }),
+      ...(hireDate ? { hireDate: new Date(hireDate) } : {}),
+      ...(hourlyRate !== undefined && { hourlyRate }),
+    }
+    if (hireDate && Number.isNaN(new Date(hireDate).getTime())) {
+      return NextResponse.json({ error: 'Hire date is invalid' }, { status: 400 })
+    }
+    const updated = await db.staff.updateMany({ where: { id, businessId: session.businessId }, data })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Staff member changed. Reload and try again.' }, { status: 409 })
+    const staff = await db.staff.findFirst({ where: { id, businessId: session.businessId }, select: STAFF_FIELDS })
+    if (!staff) return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
 
     return NextResponse.json(staff)
   } catch (error) {
@@ -99,12 +116,8 @@ export async function DELETE(
     if (response) return response
 
     const { id } = await params
-    const existingStaff = await db.staff.findUnique({ where: { id } })
-    if (!existingStaff || existingStaff.businessId !== session.businessId) {
-      return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
-    }
-
-    await db.staff.delete({ where: { id } })
+    const deleted = await db.staff.deleteMany({ where: { id, businessId: session.businessId } })
+    if (deleted.count !== 1) return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     return NextResponse.json({ message: 'Staff member deleted successfully' })
   } catch (error) {
     console.error('Error deleting staff member:', error)
