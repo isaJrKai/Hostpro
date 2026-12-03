@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { decryptFeedUrl, encryptFeedUrl, hashCalendarExportToken, hashCalendarFeedUrl } from './secrets';
 
-const KEY = Buffer.from('hostpro-short-stay-test-key-32b').toString('base64');
+const KEY = Buffer.from('01234567890123456789012345678901').toString('base64');
 
 describe('calendar secret storage', () => {
   it('encrypts and decrypts a bearer feed URL without storing the original value', () => {
@@ -17,7 +17,7 @@ describe('calendar secret storage', () => {
     const parts = encrypted.split('.');
     parts[3] = Buffer.from('tampered').toString('base64url');
     expect(() => decryptFeedUrl(parts.join('.'), KEY)).toThrow();
-    expect(() => decryptFeedUrl(encrypted, Buffer.from('another-test-key-32-bytes-long!').toString('base64'))).toThrow();
+    expect(() => decryptFeedUrl(encrypted, Buffer.from('abcdefghijklmnopqrstuvwxyzABCDEF').toString('base64'))).toThrow();
   });
 
   it('uses stable one-way hashes for deduplication and lookup', () => {
