@@ -1,33 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
   if (response) return response
 
   try {
     const { id } = await params;
-    const body = await request.json();
-    const { status } = body;
-
-    if (!status) {
-      return NextResponse.json(
-        { error: 'Status is required' },
-        { status: 400 }
-      );
-    }
-
-    const validStatuses = ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'];
-    if (!validStatuses.includes(status)) {
-      return NextResponse.json(
-        { error: 'Invalid status. Must be CONFIRMED, CHECKED_IN, CHECKED_OUT, or CANCELLED' },
-        { status: 400 }
-      );
-    }
+    const parsed = z.object({
+      status: z.enum(['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED']),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid reservation status' }, { status: 400 })
+    const { status } = parsed.data
 
     const reservation = await db.roomReservation.findFirst({
       where: { id, businessId: session!.businessId },
@@ -48,23 +37,40 @@ export async function PUT(
       roomUpdates.status = 'AVAILABLE';
     }
 
-    const updatedReservation = await db.roomReservation.update({
-      where: { id },
-      data: { status },
-      include: {
-        room: {
-          include: { type: true },
-        },
-      },
-    });
+    const updatedReservation = await db.$transaction(async (tx) => {
+      const updated = await tx.roomReservation.updateMany({
+        where: { id, businessId: session.businessId },
+        data: { status },
+      })
+      if (updated.count !== 1) return null
 
-    // Update room status if needed
-    if (Object.keys(roomUpdates).length > 0) {
-      await db.room.update({
-        where: { id: reservation.roomId },
-        data: roomUpdates,
-      });
-    }
+      if (status === 'CHECKED_IN' || status === 'CONFIRMED' || status === 'CHECKED_OUT' || status === 'CANCELLED') {
+        const otherActive = await tx.roomReservation.findFirst({
+          where: {
+            roomId: reservation.roomId,
+            businessId: session.businessId,
+            id: { not: id },
+            status: 'CHECKED_IN',
+          },
+          select: { id: true },
+        })
+        const newRoomStatus = status === 'CHECKED_IN' || otherActive
+          ? 'OCCUPIED'
+          : status === 'CONFIRMED'
+            ? 'RESERVED'
+            : 'AVAILABLE'
+        await tx.room.updateMany({
+          where: { id: reservation.roomId, businessId: session.businessId },
+          data: { status: newRoomStatus },
+        })
+      }
+
+      return tx.roomReservation.findFirst({
+        where: { id, businessId: session.businessId },
+        include: { room: { include: { type: true } } },
+      })
+    })
+    if (!updatedReservation) return NextResponse.json({ error: 'Reservation changed. Reload and try again.' }, { status: 409 })
 
     return NextResponse.json(updatedReservation);
   } catch (error) {
