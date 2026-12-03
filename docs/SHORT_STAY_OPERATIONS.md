@@ -23,33 +23,51 @@ double-booking prevention across channels.
 
 Set these in the Vercel project before accepting calendar-feed URLs:
 
-- SHORT_STAY_FEED_ENCRYPTION_KEY: a base64-encoded 32-byte key. Generate
-  with openssl rand -base64 32. Store it as a Vercel secret; never commit it.
-- CRON_SECRET: a long random bearer secret used by the scheduled sync route.
-  Generate separately with openssl rand -base64 32.
+- `SHORT_STAY_FEED_ENCRYPTION_KEY`: a base64-encoded 32-byte key. Generate
+  with `openssl rand -base64 32`. Store it as a Vercel secret; never commit it.
+- `CRON_SECRET`: a long random bearer secret used by the protected sync route.
+  Generate separately with `openssl rand -base64 32`.
+
+The same `CRON_SECRET` is stored as the Cloudflare Worker secret binding
+`HOSTPRO_CRON_SECRET`. Keep both copies synchronized when rotating the value.
+Do not add either value to source control or expose it in logs.
 
 If the encryption key is missing, HostPro refuses to save feed URLs. Feed URLs
 are encrypted with AES-256-GCM; only a SHA-256 digest is stored separately for
 duplicate detection. Rotating this key requires a planned re-encryption
 migration before the old key is removed.
 
-## Scheduled synchronization
+## Scheduled synchronization (free Cloudflare Cron Trigger)
 
-Invoke this endpoint every 10–15 minutes from a trusted scheduler:
+The production scheduler is the Cloudflare Worker
+`hostpro-short-stay-sync`. Its Cron Trigger runs every ten minutes:
 
-    GET /api/cron/short-stay-sync
+    */10 * * * *
+
+The Worker calls:
+
+    GET https://hostpro-beta.vercel.app/api/cron/short-stay-sync
     Authorization: Bearer <CRON_SECRET>
 
-The route is bounded to four due feeds per run and processes at most four
-concurrently. Each feed has a database lease to prevent duplicate work. It
-reports only aggregate counts and never returns feed URLs. Configure the same
-CRON_SECRET in the scheduler. Do not make this endpoint public without the
-bearer check.
+The secret is stored in Cloudflare as `HOSTPRO_CRON_SECRET`, not in the Worker
+source. The Worker fails its invocation when HostPro returns a non-2xx response
+or reports one or more failed feeds. It logs only aggregate sync counts.
+
+The Worker source and Wrangler configuration are kept in
+`infra/cloudflare/hostpro-short-stay-sync/`. Deploy updates with Wrangler and
+set the secret separately:
+
+    wrangler secret put HOSTPRO_CRON_SECRET
+
+The endpoint is not public without its bearer credential. The route is bounded
+to four due feeds per run and processes at most four concurrently. Each feed
+has a database lease to prevent duplicate work. It reports only aggregate
+counts and never returns feed URLs.
 
 A successful sync sets the next due time from each feed's configured interval.
 On error, HostPro preserves existing imported blocks and retries after a short
-backoff. The worker should be monitored for failed, conflicts and persistently
-stale lastSyncedAt values.
+backoff. Monitor Worker invocation failures and HostPro feed status for failed,
+conflicted or persistently stale `lastSyncedAt` values.
 
 ## Connecting a channel
 
