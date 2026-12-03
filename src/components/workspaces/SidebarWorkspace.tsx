@@ -86,8 +86,8 @@ export function SidebarWorkspace({ role }: SidebarWorkspaceProps) {
   }, [setConfig])
 
   useEffect(() => {
-    if (session?.token) fetchConfig()
-  }, [session?.token, session?.businessId, fetchConfig])
+    if (session) fetchConfig()
+  }, [session?.businessId, fetchConfig])
 
   // Role guard
   useEffect(() => {
