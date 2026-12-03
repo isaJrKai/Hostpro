@@ -88,7 +88,16 @@ export async function PUT(
       where: {
         id,
         businessId: session!.businessId,
-        ...(terminalStatuses.includes(parsed.data.status) ? {} : { status: { notIn: terminalStatuses } }),
+        // Compare-and-swap prevents a concurrent completion/cancellation from being overwritten.
+        status: existingOrder.status,
+        ...(parsed.data.status === 'CANCELLED'
+          ? {
+              OR: [
+                { bill: { is: null } },
+                { bill: { is: { paymentStatus: { not: 'PAID' } } } },
+              ],
+            }
+          : {}),
       },
       data: { status: parsed.data.status },
     })
