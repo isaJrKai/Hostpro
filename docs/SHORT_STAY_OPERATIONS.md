@@ -40,7 +40,7 @@ Invoke this endpoint every 10–15 minutes from a trusted scheduler:
     GET /api/cron/short-stay-sync
     Authorization: Bearer <CRON_SECRET>
 
-The route is bounded to 12 due feeds per run and processes at most four
+The route is bounded to four due feeds per run and processes at most four
 concurrently. Each feed has a database lease to prevent duplicate work. It
 reports only aggregate counts and never returns feed URLs. Configure the same
 CRON_SECRET in the scheduler. Do not make this endpoint public without the
