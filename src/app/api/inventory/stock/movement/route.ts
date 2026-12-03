@@ -105,70 +105,71 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid type. Must be one of: ' + VALID_TYPES.join(', ') }, { status: 400 })
     }
 
+    const quantityValue = Number(quantity)
+    const newQuantityValue = Number(newQuantity)
+    const unitCostValue = unitCost === undefined || unitCost === null ? 0 : Number(unitCost)
+
     if (type === 'ADJUSTMENT') {
-      if (newQuantity === undefined || newQuantity === null) {
-        return NextResponse.json({ error: 'newQuantity is required for ADJUSTMENT type' }, { status: 400 })
+      if (newQuantity === undefined || newQuantity === null ||
+          !Number.isFinite(newQuantityValue) || newQuantityValue < 0) {
+        return NextResponse.json({ error: 'newQuantity must be a finite, non-negative number' }, { status: 400 })
       }
-      if (Number(newQuantity) < 0) {
-        return NextResponse.json({ error: 'newQuantity must be non-negative' }, { status: 400 })
-      }
-    } else {
-      if (!quantity || Number(quantity) <= 0) {
-        return NextResponse.json({ error: 'quantity must be greater than 0' }, { status: 400 })
-      }
+    } else if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
+      return NextResponse.json({ error: 'quantity must be a finite number greater than 0' }, { status: 400 })
     }
 
-    // Verify item belongs to business
-    const item = await db.inventoryItem.findFirst({
-      where: { id: itemId, businessId: session.businessId },
-    })
-    if (!item) {
-      return NextResponse.json({ error: 'Item not found' }, { status: 404 })
+    if (!Number.isFinite(unitCostValue) || unitCostValue < 0) {
+      return NextResponse.json({ error: 'unitCost must be a finite, non-negative number' }, { status: 400 })
     }
 
-    // Find or create StockLevel
-    let stockLevel = await db.stockLevel.findUnique({
-      where: { itemId_locationId: { itemId, locationId } },
-    })
+    // Verify every client-supplied foreign key belongs to the active venue.
+    const [item, location, supplier] = await Promise.all([
+      db.inventoryItem.findFirst({ where: { id: itemId, businessId: session.businessId }, select: { id: true } }),
+      db.location.findFirst({ where: { id: locationId, businessId: session.businessId }, select: { id: true } }),
+      supplierId ? db.supplier.findFirst({ where: { id: supplierId, businessId: session.businessId }, select: { id: true } }) : null,
+    ])
+    if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 })
+    if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
+    if (supplierId && !supplier) return NextResponse.json({ error: 'Supplier not found' }, { status: 404 })
 
-    if (!stockLevel) {
-      stockLevel = await db.stockLevel.create({
-        data: { itemId, locationId, quantity: 0 },
-      })
-    }
-
-    // Calculate new quantity
-    let updatedQuantity: number
-    if (type === 'ADJUSTMENT') {
-      updatedQuantity = Number(newQuantity)
-    } else if (ADD_TYPES.has(type)) {
-      updatedQuantity = stockLevel.quantity + Number(quantity)
-    } else {
-      // SUBTRACT_TYPES
-      updatedQuantity = stockLevel.quantity - Number(quantity)
-      if (updatedQuantity < 0) {
-        return NextResponse.json(
-          { error: 'Insufficient stock. Current quantity: ' + stockLevel.quantity },
-          { status: 400 }
-        )
-      }
-    }
-
-    // Update stock level and create movement in a transaction
-    const movement = await db.$transaction(async (tx) => {
-      await tx.stockLevel.update({
+    // Stock update and its movement ledger entry commit or roll back together.
+    const result = await db.$transaction(async (tx) => {
+      await tx.stockLevel.upsert({
         where: { itemId_locationId: { itemId, locationId } },
-        data: { quantity: updatedQuantity },
+        create: { itemId, locationId, quantity: 0 },
+        update: {},
       })
 
-      return tx.stockMovement.create({
+      let movementQuantity: number
+      if (type === 'ADJUSTMENT') {
+        movementQuantity = newQuantityValue
+        await tx.stockLevel.update({
+          where: { itemId_locationId: { itemId, locationId } },
+          data: { quantity: newQuantityValue },
+        })
+      } else if (ADD_TYPES.has(type)) {
+        movementQuantity = quantityValue
+        await tx.stockLevel.update({
+          where: { itemId_locationId: { itemId, locationId } },
+          data: { quantity: { increment: quantityValue } },
+        })
+      } else {
+        movementQuantity = quantityValue
+        const changed = await tx.stockLevel.updateMany({
+          where: { itemId, locationId, quantity: { gte: quantityValue } },
+          data: { quantity: { decrement: quantityValue } },
+        })
+        if (changed.count !== 1) return { kind: 'insufficient' as const }
+      }
+
+      const movement = await tx.stockMovement.create({
         data: {
           businessId: session.businessId,
           itemId,
           locationId,
           type,
-          quantity: type === 'ADJUSTMENT' ? updatedQuantity : Number(quantity),
-          unitCost: unitCost !== undefined ? Number(unitCost) : 0,
+          quantity: movementQuantity,
+          unitCost: unitCostValue,
           referenceType: referenceType || null,
           referenceId: referenceId || null,
           supplierId: supplierId || null,
@@ -180,14 +181,20 @@ export async function POST(request: NextRequest) {
           supplier: { select: { id: true, name: true } },
         },
       })
+      return { kind: 'created' as const, movement }
     })
+
+    if (result.kind === 'insufficient') {
+      return NextResponse.json({ error: 'Insufficient stock for this movement' }, { status: 400 })
+    }
+    const movement = result.movement
 
     // Resolve performedBy to name for the response
     let performedByName: string | null = null
     if (movement.performedBy) {
       const [foundUser, foundStaff] = await Promise.all([
-        db.user.findUnique({ where: { id: movement.performedBy! }, select: { name: true } }),
-        db.staff.findUnique({ where: { id: movement.performedBy! }, select: { name: true } }),
+        db.user.findFirst({ where: { id: movement.performedBy!, businessId: session.businessId }, select: { name: true } }),
+        db.staff.findFirst({ where: { id: movement.performedBy!, businessId: session.businessId }, select: { name: true } }),
       ])
       performedByName = foundUser?.name || foundStaff?.name || movement.performedBy
     }
