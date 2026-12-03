@@ -60,6 +60,22 @@ export async function PUT(
       costPerUnit, sellingPrice, reorderPoint, reorderQty,
     } = body
 
+    const [category, unit, supplier] = await Promise.all([
+      categoryId ? db.inventoryCategory.findFirst({ where: { id: categoryId, businessId: session.businessId }, select: { id: true } }) : null,
+      unitId ? db.inventoryUnit.findFirst({ where: { id: unitId, businessId: session.businessId }, select: { id: true } }) : null,
+      supplierId ? db.supplier.findFirst({ where: { id: supplierId, businessId: session.businessId }, select: { id: true } }) : null,
+    ])
+    if ((categoryId && !category) || (unitId && !unit) || (supplierId && !supplier)) {
+      return NextResponse.json({ error: 'One or more inventory references do not belong to this venue' }, { status: 400 })
+    }
+
+    const numericValues = [costPerUnit, sellingPrice, reorderPoint, reorderQty]
+      .filter((value) => value !== undefined && value !== null)
+      .map(Number)
+    if (numericValues.some((value) => !Number.isFinite(value) || value < 0)) {
+      return NextResponse.json({ error: 'Inventory quantities and prices must be finite, non-negative numbers' }, { status: 400 })
+    }
+
     const item = await db.inventoryItem.update({
       where: { id },
       data: {
