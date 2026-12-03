@@ -103,13 +103,13 @@ export async function GET(request: NextRequest) {
 
     if (uniqueIds.length > 0) {
       const users = await db.user.findMany({
-        where: { id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds }, businessId: session.businessId },
         select: { id: true, name: true },
       })
       for (const u of users) nameMap.set(u.id, u.name)
 
       const staffMembers = await db.staff.findMany({
-        where: { id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds }, businessId: session.businessId },
         select: { id: true, name: true },
       })
       for (const s of staffMembers) nameMap.set(s.id, s.name)
@@ -152,13 +152,24 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const itemsByCategory = Array.from(categoryMap.values())
+    if (session.role === 'KITCHEN') {
+      return NextResponse.json({
+        totalItems,
+        lowStockCount: lowStockItems.length,
+        lowStockItems,
+        recentMovements: enrichedMovements.map(({ supplier: _supplier, unitCost: _unitCost, ...movement }) => movement),
+        itemsByCategory: itemsByCategory.map(({ totalValue: _totalValue, ...category }) => category),
+        movementSummary,
+      })
+    }
     return NextResponse.json({
       totalItems,
       totalStockValue,
       lowStockCount: lowStockItems.length,
       lowStockItems,
       recentMovements: enrichedMovements,
-      itemsByCategory: Array.from(categoryMap.values()),
+      itemsByCategory,
       movementSummary,
     })
   } catch (error) {
