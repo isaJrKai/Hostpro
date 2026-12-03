@@ -1,10 +1,21 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+
+const createLoyaltyRuleSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(1000).nullable().optional(),
+  menuItemId: z.string().min(1).max(64).nullable().optional(),
+  requiredStamps: z.number().int().min(2).max(100).default(8),
+  rewardItemName: z.string().trim().min(1).max(120),
+  rewardItemDesc: z.string().trim().max(500).nullable().optional(),
+}).strict()
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
     if (response) return response
 
     const rules = await db.loyaltyRule.findMany({
@@ -21,14 +32,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
     if (response) return response
 
-    const body = await request.json()
-    const { name, description, menuItemId, requiredStamps, rewardItemName, rewardItemDesc } = body
-
-    if (!name || !rewardItemName) {
-      return NextResponse.json({ error: 'Name and reward item name are required' }, { status: 400 })
+    const parsed = createLoyaltyRuleSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid loyalty rule', details: parsed.error.issues }, { status: 400 })
+    const { name, description, menuItemId, requiredStamps, rewardItemName, rewardItemDesc } = parsed.data
+    if (menuItemId) {
+      const menuItem = await db.menuItem.findFirst({ where: { id: menuItemId, businessId: session.businessId }, select: { id: true } })
+      if (!menuItem) return NextResponse.json({ error: 'Menu item not found in this venue' }, { status: 404 })
     }
 
     const rule = await db.loyaltyRule.create({
@@ -37,7 +49,7 @@ export async function POST(request: NextRequest) {
         name,
         description: description || null,
         menuItemId: menuItemId || null,
-        requiredStamps: requiredStamps || 8,
+        requiredStamps,
         rewardItemName,
         rewardItemDesc: rewardItemDesc || null,
       },
