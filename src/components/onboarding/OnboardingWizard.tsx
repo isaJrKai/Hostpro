@@ -247,7 +247,7 @@ export function OnboardingWizard() {
             ) : (
               <Button
                 onClick={handleNext}
-                className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <span>Continue</span>
                 <ArrowRight className="h-4 w-4" />
