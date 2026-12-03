@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod/v4';
 import { db } from '@/lib/db';
