@@ -3,17 +3,30 @@ import { db } from '@/lib/db';
 import { format } from 'date-fns';
 import { requireAuth, resolveBusinessId } from '@/lib/api-auth';
 
+// Order types actually used by this app's clients today.
+// Anything outside this list is rejected instead of being stored as-is.
+const ORDER_TYPES = new Set(['DINE_IN', 'TAKEOUT', 'TAKEAWAY', 'DELIVERY', 'BAR']);
+const MAX_ITEMS_PER_ORDER = 50;
+const MAX_QUANTITY_PER_ITEM = 50;
+
 export async function GET(request: NextRequest) {
   try {
-    const { businessId, response } = await resolveBusinessId(request);
+    // Order listing is authenticated staff only. Customers track their
+    // single order via /api/orders/track?token=... instead of polling
+    // the whole venue's order list.
+    const { session, response } = await requireAuth(request);
     if (response) return response;
+    const businessId = session!.businessId;
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
     const status = searchParams.get('status');
 
     const limitParam = searchParams.get('limit');
-    const take = limitParam ? parseInt(limitParam, 10) : undefined;
+    let take: number | undefined;
+    if (limitParam && /^\d+$/.test(limitParam)) {
+      take = Math.min(Math.max(parseInt(limitParam, 10), 1), 200);
+    }
 
     const where: Record<string, unknown> = { businessId };
     if (type) where.type = type;
@@ -61,12 +74,41 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-
-    if (!type) {
+    if (items.length > MAX_ITEMS_PER_ORDER) {
       return NextResponse.json(
-        { error: 'Order type is required' },
+        { error: `An order cannot contain more than ${MAX_ITEMS_PER_ORDER} items` },
         { status: 400 }
       );
+    }
+
+    if (!type || !ORDER_TYPES.has(type)) {
+      return NextResponse.json(
+        { error: 'Order type is required and must be DINE_IN, TAKEOUT, TAKEAWAY, DELIVERY or BAR' },
+        { status: 400 }
+      );
+    }
+
+    // Validate every item before touching the database.
+    for (const item of items) {
+      if (typeof item?.menuItemId !== 'string' || !item.menuItemId) {
+        return NextResponse.json(
+          { error: 'Every order item needs a menuItemId' },
+          { status: 400 }
+        );
+      }
+      const quantity = item.quantity ?? 1;
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_ITEM) {
+        return NextResponse.json(
+          { error: `Item quantity must be a whole number between 1 and ${MAX_QUANTITY_PER_ITEM}` },
+          { status: 400 }
+        );
+      }
+      if (item.notes !== undefined && item.notes !== null && typeof item.notes !== 'string') {
+        return NextResponse.json(
+          { error: 'Item notes must be text' },
+          { status: 400 }
+        );
+      }
     }
 
     // Validate table if provided
@@ -100,7 +142,7 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      totalAmount += Number(menuItem.price) * (item.quantity || 1);
+      totalAmount += Number(menuItem.price) * (item.quantity ?? 1);
     }
 
     // Generate unique order number
@@ -128,7 +170,7 @@ export async function POST(request: NextRequest) {
               const menuItem = menuItemMap.get(item.menuItemId)!;
               return {
                 menuItemId: item.menuItemId,
-                quantity: item.quantity || 1,
+                quantity: item.quantity ?? 1,
                 price: menuItem.price,
                 notes: item.notes ?? null,
               };
