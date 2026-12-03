@@ -249,7 +249,9 @@ databaseTest('venue switching updates a hashed-token session and preserves membe
     const body = await response.json()
     expect(body.session.businessId).toBe(businessB.id)
     expect(body.session.role).toBe('MANAGER')
-    expect(await validateSession(session.token)).toMatchObject({ businessId: businessB.id, role: 'MANAGER' })
+    const switchedSession = await validateSession(session.token)
+    expect(switchedSession?.businessId).toBe(businessB.id)
+    expect(switchedSession?.role).toBe('MANAGER')
   } finally {
     if (userId) await db.user.deleteMany({ where: { id: userId } })
     if (businessIds.length) await db.business.deleteMany({ where: { id: { in: businessIds } } })
@@ -328,7 +330,7 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
     })
     expect(typeof stored?.pinHash === 'string' && stored.pinHash.startsWith('scrypt')).toBe(true)
     expect(verifyPin('604281', stored?.pinHash ?? '')).toBe(true)
-    expect(await validateSession(staffSession.token)).toBeNull()
+    expect(await validateSession(staffSession.token)).toBe(null)
   } finally {
     if (staffId) {
       await db.session.deleteMany({ where: { staffId } })
