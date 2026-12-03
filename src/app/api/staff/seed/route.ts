@@ -5,10 +5,10 @@ import { hashPin } from '@/lib/auth'
 import { randomInt } from 'crypto'
 
 function generatePin(): string {
-  // Generate a random 4-digit PIN (no ambiguous chars like 0/O, 1/I)
-  const chars = '23456789'
+  // Generate a cryptographically random 6-digit numeric PIN.
+  const chars = '0123456789'
   let pin = ''
-  for (let i = 0; i < 4; i++) pin += chars[randomInt(chars.length)]
+  for (let i = 0; i < 6; i++) pin += chars[randomInt(chars.length)]
   return pin
 }
 
