@@ -2,12 +2,14 @@ import { randomBytes } from 'crypto'
 import { NextRequest } from 'next/server'
 import { expect, test } from 'bun:test'
 import { db } from './db'
-import { createBusinessSession } from './auth'
+import { createBusinessSession, createStaffSession, validateSession, verifyPin } from './auth'
 import { POST as createInventoryItem } from '../app/api/inventory/items/route'
 import { PUT as updateInventoryItem } from '../app/api/inventory/items/[id]/route'
 import { POST as createStockMovement } from '../app/api/inventory/stock/movement/route'
 import { POST as createStockCount } from '../app/api/inventory/stock/count/route'
 import { PUT as updateStockCountLines } from '../app/api/inventory/stock/count/[id]/lines/route'
+import { POST as switchVenue } from '../app/api/venues/switch/route'
+import { PUT as setStaffPin } from '../app/api/staff/set-pin/route'
 
 const databaseTest = process.env.DATABASE_URL ? test : test.skip
 
@@ -179,5 +181,157 @@ databaseTest('inventory and stock-count writes reject references owned by anothe
     if (createdUserIds.length) await db.user.deleteMany({ where: { id: { in: createdUserIds } } })
     if (createdBusinessIds.length) await db.business.deleteMany({ where: { id: { in: createdBusinessIds } } })
     if (createdOrganizationIds.length) await db.organization.deleteMany({ where: { id: { in: createdOrganizationIds } } })
+  }
+})
+
+
+databaseTest('venue switching updates a hashed-token session and preserves membership boundaries', async () => {
+  const suffix = randomBytes(8).toString('hex')
+  let organizationId: string | null = null
+  const businessIds: string[] = []
+  let userId: string | null = null
+
+  try {
+    const organization = await db.organization.create({ data: { name: 'Venue Switch Test ' + suffix } })
+    organizationId = organization.id
+    const businessA = await db.business.create({
+      data: {
+        organizationId: organization.id,
+        name: 'Switch Venue A',
+        type: 'RESTAURANT',
+        venueCode: 'C' + suffix.slice(0, 5).toUpperCase(),
+        onboardingComplete: true,
+      },
+    })
+    const businessB = await db.business.create({
+      data: {
+        organizationId: organization.id,
+        name: 'Switch Venue B',
+        type: 'RESTAURANT',
+        venueCode: 'D' + suffix.slice(0, 5).toUpperCase(),
+        onboardingComplete: true,
+      },
+    })
+    businessIds.push(businessA.id, businessB.id)
+
+    const user = await db.user.create({
+      data: {
+        email: 'venue-switch-' + suffix + '@example.invalid',
+        passwordHash: 'test-only-not-a-real-password-hash',
+        name: 'Venue Switch Owner',
+        role: 'OWNER',
+        businessId: businessA.id,
+        businessMemberships: {
+          create: [
+            { businessId: businessA.id, role: 'OWNER', isActive: true },
+            { businessId: businessB.id, role: 'MANAGER', isActive: true },
+          ],
+        },
+      },
+    })
+    userId = user.id
+    const session = await createBusinessSession({
+      id: user.id,
+      role: 'OWNER',
+      name: user.name,
+      businessId: businessA.id,
+    })
+
+    const response = await switchVenue(new NextRequest('http://localhost/api/venues/switch', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + session.token,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ businessId: businessB.id }),
+    }))
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.session.businessId).toBe(businessB.id)
+    expect(body.session.role).toBe('MANAGER')
+    expect(await validateSession(session.token)).toMatchObject({ businessId: businessB.id, role: 'MANAGER' })
+  } finally {
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
+    if (businessIds.length) await db.business.deleteMany({ where: { id: { in: businessIds } } })
+    if (organizationId) await db.organization.deleteMany({ where: { id: organizationId } })
+  }
+})
+
+databaseTest('resetting a staff PIN revokes the staff sessions and stores only a scrypt hash', async () => {
+  const suffix = randomBytes(8).toString('hex')
+  let organizationId: string | null = null
+  let businessId: string | null = null
+  let userId: string | null = null
+  let staffId: string | null = null
+
+  try {
+    const organization = await db.organization.create({ data: { name: 'Staff PIN Test ' + suffix } })
+    organizationId = organization.id
+    const business = await db.business.create({
+      data: {
+        organizationId: organization.id,
+        name: 'Staff PIN Venue',
+        type: 'RESTAURANT',
+        venueCode: 'E' + suffix.slice(0, 5).toUpperCase(),
+        onboardingComplete: true,
+      },
+    })
+    businessId = business.id
+    const user = await db.user.create({
+      data: {
+        email: 'staff-pin-owner-' + suffix + '@example.invalid',
+        passwordHash: 'test-only-not-a-real-password-hash',
+        name: 'Staff PIN Owner',
+        role: 'OWNER',
+        businessId: business.id,
+        businessMemberships: {
+          create: { businessId: business.id, role: 'OWNER', isActive: true },
+        },
+      },
+    })
+    userId = user.id
+    const operatorSession = await createBusinessSession({
+      id: user.id,
+      role: 'OWNER',
+      name: user.name,
+      businessId: business.id,
+    })
+    const staff = await db.staff.create({
+      data: {
+        name: 'PIN Reset Staff',
+        role: 'SERVER',
+        businessId: business.id,
+        status: 'ACTIVE',
+      },
+    })
+    staffId = staff.id
+    const staffSession = await createStaffSession({
+      id: staff.id,
+      role: staff.role,
+      name: staff.name,
+      businessId: business.id,
+    })
+
+    const response = await setStaffPin(new NextRequest('http://localhost/api/staff/set-pin', {
+      method: 'PUT',
+      headers: {
+        authorization: 'Bearer ' + operatorSession.token,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ staffId: staff.id, pin: '604281' }),
+    }))
+    expect(response.status).toBe(200)
+
+    const stored = await db.staff.findFirst({
+      where: { id: staff.id, businessId: business.id },
+      select: { pinHash: true },
+    })
+    expect(stored?.pinHash).toStartWith('scrypt$16384$8$1$')
+    expect(verifyPin('604281', stored?.pinHash ?? '')).toBe(true)
+    expect(await validateSession(staffSession.token)).toBeNull()
+  } finally {
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
+    if (businessId) await db.business.deleteMany({ where: { id: businessId } })
+    if (organizationId) await db.organization.deleteMany({ where: { id: organizationId } })
   }
 })
