@@ -5,6 +5,7 @@ import { hashPassword, createBusinessSession } from '@/lib/auth'
 import { z } from 'zod/v4'
 import { OUTLET_MAP, NAVIGATION_MAP, type BusinessTypeId } from '@/lib/business-types'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 function generateVenueCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -131,9 +132,9 @@ export async function POST(request: NextRequest) {
       businessId: result.business.id,
     })
 
-    return NextResponse.json({
+    return withSessionCookie({
       success: true,
-      session,
+      session: clientSafeSession(session),
       business: {
         id: result.business.id,
         name: result.business.name,
