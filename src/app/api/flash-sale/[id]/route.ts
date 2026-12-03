@@ -50,7 +50,7 @@ export async function PUT(
       data: {
         ...(parsed.data.title !== undefined && { title: parsed.data.title }),
         ...(parsed.data.discount !== undefined && { discount: parsed.data.discount }),
-        ...(categories !== undefined && { categories: JSON.stringify(categories) }),
+        ...(categories !== undefined && { categories: JSON.stringify(categories) ?? '[]' }),
         ...(parsed.data.sponsorText !== undefined && { sponsorText: parsed.data.sponsorText }),
         ...(startsAt !== undefined && { startsAt: startDate }),
         ...(endsAt !== undefined && { endsAt: endDate }),
