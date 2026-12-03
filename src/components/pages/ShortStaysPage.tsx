@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  ArrowLeft, ArrowRight, BedDouble, CalendarDays, Check, CircleAlert,
-  Clock3, Copy, ExternalLink, Home, Link2, Loader2, MapPin, Plus,
-  RefreshCw, ShieldCheck, Trash2, Users, Wallet, X,
+  ArrowLeft, ArrowRight, BedDouble, CalendarDays, CircleAlert,
+  Clock3, Copy, Home, Link2, Loader2, MapPin, Plus,
+  RefreshCw, ShieldCheck, Trash2, Users, Wallet,
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api-client'
 import { useCurrency } from '@/lib/format'
+import { useAuth } from '@/store/auth'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -142,7 +143,7 @@ function platformLabel(platform: string): string {
   return 'Other calendar'
 }
 
-function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div className="space-y-1.5">
       <Label className="text-sm font-medium text-foreground">{label}</Label>
@@ -153,11 +154,14 @@ function Field({ label, children, hint }: { label: string; children: React.React
 }
 
 const inputClass = 'h-10 rounded-xl border-stone-200 bg-white focus-visible:ring-emerald-700'
-const today = dateKey(new Date())
+const currentLocalDate = new Date()
+const today = dateKey(new Date(Date.UTC(currentLocalDate.getFullYear(), currentLocalDate.getMonth(), currentLocalDate.getDate())))
 
 export default function ShortStaysPage() {
   const queryClient = useQueryClient()
   const { format } = useCurrency()
+  const { session } = useAuth()
+  const canManage = session?.role === 'OWNER' || session?.role === 'MANAGER'
   const [selectedPropertyId, setSelectedPropertyId] = useState('')
   const [month, setMonth] = useState(() => new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), 1)))
   const [propertyDialog, setPropertyDialog] = useState(false)
@@ -231,7 +235,7 @@ export default function ShortStaysPage() {
     queryFn: () => requestJson<ExportToken[]>(
       '/api/short-stays/properties/' + selectedPropertyId + '/export-token'
     ),
-    enabled: !!selectedPropertyId,
+    enabled: !!selectedPropertyId && canManage,
   })
 
   const refresh = async () => {
@@ -385,7 +389,6 @@ export default function ShortStaysPage() {
   const events = calendarQuery.data?.events ?? []
   const feeds = feedsQuery.data ?? []
   const stays = staysQuery.data ?? []
-  const activeFeeds = feeds.filter((item) => item.isActive).length
   const upcomingStays = stays.filter((item) => item.checkOut >= today && item.status !== 'CANCELLED' && item.status !== 'NO_SHOW').length
   const conflicts = feeds.filter((item) => item.lastStatus === 'CONFLICT').length
   const [activeTab, setActiveTab] = useState('calendar')
@@ -443,9 +446,9 @@ export default function ShortStaysPage() {
           <h2 className="font-serif text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Short stays</h2>
           <p className="mt-1 max-w-2xl text-sm text-stone-600">Manage apartments, holiday homes and external booking calendars in one place.</p>
         </div>
-        <Button onClick={() => setPropertyDialog(true)} className="h-10 rounded-xl bg-emerald-800 px-4 text-white hover:bg-emerald-900">
+        {canManage && <Button onClick={() => setPropertyDialog(true)} className="h-10 rounded-xl bg-emerald-800 px-4 text-white hover:bg-emerald-900">
           <Plus className="mr-2 h-4 w-4" /> Add property
-        </Button>
+        </Button>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -543,9 +546,9 @@ export default function ShortStaysPage() {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button variant="outline" className="rounded-xl border-stone-300 bg-white" onClick={() => setFeedDialog(true)}>
+                    {canManage && <Button variant="outline" className="rounded-xl border-stone-300 bg-white" onClick={() => setFeedDialog(true)}>
                       <Link2 className="mr-2 h-4 w-4" /> Connect channel
-                    </Button>
+                    </Button>}
                     <Button className="rounded-xl bg-emerald-800 text-white hover:bg-emerald-900" onClick={() => setStayDialog(true)}>
                       <Plus className="mr-2 h-4 w-4" /> Add stay
                     </Button>
@@ -630,7 +633,7 @@ export default function ShortStaysPage() {
                   <Card className="rounded-2xl border-stone-200 shadow-none">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 py-4">
                       <div><CardTitle className="text-base">Inbound calendars</CardTitle><p className="mt-1 text-xs text-stone-500">Import availability from each booking channel.</p></div>
-                      <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setFeedDialog(true)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add feed</Button>
+                      {canManage && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setFeedDialog(true)}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add feed</Button>}
                     </CardHeader>
                     <CardContent className="space-y-3 px-4 pb-4">
                       {feedsQuery.isLoading ? <div className="h-20 animate-pulse rounded-xl bg-stone-100" /> :
@@ -650,11 +653,11 @@ export default function ShortStaysPage() {
                               {feed.lastError && <p className="mt-1 flex items-center gap-1 text-xs text-amber-800"><CircleAlert className="h-3 w-3" /> {feed.lastError}</p>}
                             </div>
                             <div className="flex shrink-0 flex-wrap gap-2">
-                              <Button size="sm" variant="outline" className="rounded-lg" disabled={syncFeed.isPending || !feed.isActive} onClick={() => syncFeed.mutate(feed.id)}>
+                              {canManage && <Button size="sm" variant="outline" className="rounded-lg" disabled={syncFeed.isPending || !feed.isActive} onClick={() => syncFeed.mutate(feed.id)}>
                                 {syncFeed.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />} Sync
-                              </Button>
-                              <Button size="sm" variant="ghost" className="rounded-lg" disabled={updateFeed.isPending} onClick={() => updateFeed.mutate({ id: feed.id, isActive: !feed.isActive })}>{feed.isActive ? 'Pause' : 'Resume'}</Button>
-                              <Button size="icon" variant="ghost" className="h-8 w-8 rounded-lg text-stone-500 hover:text-rose-700" aria-label="Remove calendar feed" disabled={deleteFeed.isPending} onClick={() => { if (window.confirm('Remove this calendar connection and its imported blocks?')) deleteFeed.mutate(feed.id) }}><Trash2 className="h-4 w-4" /></Button>
+                              </Button>}
+                              {canManage && <Button size="sm" variant="ghost" className="rounded-lg" disabled={updateFeed.isPending} onClick={() => updateFeed.mutate({ id: feed.id, isActive: !feed.isActive })}>{feed.isActive ? 'Pause' : 'Resume'}</Button>}
+                              {canManage && <Button size="icon" variant="ghost" className="h-8 w-8 rounded-lg text-stone-500 hover:text-rose-700" aria-label="Remove calendar feed" disabled={deleteFeed.isPending} onClick={() => { if (window.confirm('Remove this calendar connection and its imported blocks?')) deleteFeed.mutate(feed.id) }}><Trash2 className="h-4 w-4" /></Button>}
                             </div>
                           </div>
                         ))}
@@ -665,9 +668,9 @@ export default function ShortStaysPage() {
                   <Card className="rounded-2xl border-stone-200 shadow-none">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 py-4">
                       <div><CardTitle className="text-base">Share availability with channels</CardTitle><p className="mt-1 text-xs text-stone-500">An outbound calendar lets booking channels see HostPro stays and blocked dates.</p></div>
-                      <Button size="sm" variant="outline" className="rounded-lg" onClick={() => createExportToken.mutate()} disabled={createExportToken.isPending}>
+                      {canManage && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => createExportToken.mutate()} disabled={createExportToken.isPending}>
                         {createExportToken.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />} Create link
-                      </Button>
+                      </Button>}
                     </CardHeader>
                     <CardContent className="space-y-3 px-4 pb-4">
                       {newCalendarUrl && (
@@ -689,7 +692,7 @@ export default function ShortStaysPage() {
                               <p className="mt-1 text-xs text-stone-500">{token.revokedAt ? 'Revoked' : token.lastUsedAt ? 'Last used ' + new Date(token.lastUsedAt).toLocaleDateString() : 'Created ' + new Date(token.createdAt).toLocaleDateString()}</p>
                             </div>
                             {token.revokedAt ? <Badge variant="outline" className="border-stone-200 text-stone-500">Revoked</Badge> :
-                              <Button size="sm" variant="ghost" className="rounded-lg text-rose-700" disabled={revokeToken.isPending} onClick={() => { if (window.confirm('Revoke this calendar URL? Any channel using it will stop receiving updates.')) revokeToken.mutate(token.id) }}>Revoke</Button>}
+                              {canManage && <Button size="sm" variant="ghost" className="rounded-lg text-rose-700" disabled={revokeToken.isPending} onClick={() => { if (window.confirm('Revoke this calendar URL? Any channel using it will stop receiving updates.')) revokeToken.mutate(token.id) }}>Revoke</Button>}}
                           </div>
                         ))}
                     </CardContent>
