@@ -322,7 +322,7 @@ export function BartenderWorkspace() {
       if (!res.ok) throw new Error('Failed to fetch orders')
       return res.json()
     },
-    enabled: !!session?.token,
+    enabled: !!session,
     refetchInterval: 30_000,
   })
 
@@ -336,7 +336,7 @@ export function BartenderWorkspace() {
       if (!res.ok) throw new Error('Failed to fetch bills')
       return res.json()
     },
-    enabled: !!session?.token,
+    enabled: !!session,
     refetchInterval: 60_000,
   })
 
