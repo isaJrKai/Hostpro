@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
     const reservation = await db.$transaction(async (tx) => {
       // This lock is also taken during calendar snapshot replacement. The
       // database trigger is a second line of defence for direct DB writers.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
 
       const overlap = await tx.shortStayReservation.findFirst({
         where: {
