@@ -31,7 +31,8 @@ export async function PATCH(request: NextRequest, context: Context) {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       const patch = {
         ...parsed.data,
-        ...(parsed.data.isActive === true ? { nextSyncAt: new Date() } : {}),
+        ...(parsed.data.isActive === true ? { nextSyncAt: new Date(), syncLeaseUntil: null, lastStatus: 'PENDING', lastError: null } : {}),
+        ...(parsed.data.isActive === false ? { syncLeaseUntil: null, lastStatus: 'PAUSED', lastError: null } : {}),
       };
       const result = await tx.shortStayCalendarFeed.updateMany({
         where: { id: feedId, businessId: session!.businessId },
