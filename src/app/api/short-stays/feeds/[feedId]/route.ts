@@ -28,7 +28,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 
     const updated = await db.$transaction(async (tx) => {
       const lockKey = existing.businessId + ':' + existing.propertyId;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
       const patch = {
         ...parsed.data,
         ...(parsed.data.isActive === true ? { nextSyncAt: new Date(), syncLeaseUntil: null, lastStatus: 'PENDING', lastError: null } : {}),
@@ -63,7 +63,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     if (!feed) return NextResponse.json({ error: 'Calendar feed not found.' }, { status: 404 });
     await db.$transaction(async (tx) => {
       const lockKey = feed.businessId + ':' + feed.propertyId;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
       await tx.shortStayCalendarFeed.deleteMany({ where: { id: feedId, businessId: session!.businessId } });
     }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 10_000 });
     return NextResponse.json({ ok: true });
