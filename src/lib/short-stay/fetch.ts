@@ -85,6 +85,7 @@ function requestPinned(url: URL, address: string): Promise<FetchResult> {
         Connection: 'close',
       },
     }, (response) => {
+      response.on('error', reject);
       const status = response.statusCode ?? 0;
       if (REDIRECT_CODES.has(status)) {
         response.resume();
@@ -123,7 +124,6 @@ function requestPinned(url: URL, address: string): Promise<FetchResult> {
         headers: response.headers,
         body: Buffer.concat(chunks).toString('utf8'),
       }));
-      response.on('error', reject);
     });
 
     request.setTimeout(TIMEOUT_MS, () => request.destroy(new Error('Calendar provider timed out.')));
