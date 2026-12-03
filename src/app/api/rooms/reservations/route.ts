@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
         },
         include: { room: { include: { type: true } } },
       });
-    }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 15_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 15_000 });
 
     if (!reservation) {
       return NextResponse.json({ error: 'This room is already reserved for part of those dates' }, { status: 409 });
