@@ -155,7 +155,7 @@ export default function StaffPage() {
               </div>
               <div>
                 <Label>{editStaff ? 'New 6-digit PIN (optional)' : '6-digit Staff PIN'}</Label>
-                <Input type="password" inputMode="numeric" maxLength={6} value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\\D/g, '').slice(0, 6) })} placeholder="Set staff sign-in PIN" />
+                <Input type="password" inputMode="numeric" maxLength={6} value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="Set staff sign-in PIN" />
                 <p className="mt-1 text-xs text-muted-foreground">A six-digit PIN lets this staff member sign in. Leave it blank when editing to keep the current PIN.</p>
               </div>
               <div><Label>Hire Date</Label><Input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
