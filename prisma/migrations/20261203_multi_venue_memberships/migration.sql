@@ -9,6 +9,10 @@ CREATE TABLE "BusinessMembership" (
   CONSTRAINT "BusinessMembership_pkey" PRIMARY KEY ("id")
 );
 
+-- The conflict target must exist before the membership backfill runs.
+CREATE UNIQUE INDEX "BusinessMembership_userId_businessId_key"
+  ON "BusinessMembership"("userId", "businessId");
+
 ALTER TABLE "Session" ADD COLUMN "businessId" TEXT;
 
 UPDATE "Session" AS s
@@ -47,8 +51,6 @@ ALTER TABLE "Session"
   ADD CONSTRAINT "Session_businessId_fkey"
   FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-CREATE UNIQUE INDEX "BusinessMembership_userId_businessId_key"
-  ON "BusinessMembership"("userId", "businessId");
 CREATE INDEX "BusinessMembership_businessId_role_idx"
   ON "BusinessMembership"("businessId", "role");
 CREATE INDEX "Session_businessId_idx" ON "Session"("businessId");
