@@ -69,9 +69,15 @@ export async function PUT(
 
     const existingOrder = await db.order.findFirst({
       where: { id, businessId: session!.businessId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, bill: { select: { paymentStatus: true } } },
     })
     if (!existingOrder) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+
+    if (parsed.data.status === 'CANCELLED' && existingOrder.bill?.paymentStatus === 'PAID') {
+      return NextResponse.json({
+        error: 'A paid order cannot be cancelled. Use the venue refund or void process instead.',
+      }, { status: 409 })
+    }
 
     const terminalStatuses = ['COMPLETED', 'CANCELLED']
     if (terminalStatuses.includes(existingOrder.status) && parsed.data.status !== existingOrder.status) {
