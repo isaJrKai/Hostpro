@@ -3,7 +3,7 @@ import { destroySession } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get('authorization')?.replace('Bearer ', '')
+    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
 
     if (token) {
       await destroySession(token)
