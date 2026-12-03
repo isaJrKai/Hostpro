@@ -439,7 +439,7 @@ export default function ShortStaysPage() {
   const events = calendarQuery.data?.events ?? []
   const feeds = feedsQuery.data ?? []
   const stays = staysQuery.data ?? []
-  const upcomingStays = stays.filter((item) => item.checkOut >= today && item.status !== 'CANCELLED' && item.status !== 'NO_SHOW').length
+  const upcomingStays = stays.filter((item) => item.checkOut >= today && ['CONFIRMED', 'CHECKED_IN'].includes(item.status)).length
   const conflicts = feeds.filter((item) => item.lastStatus === 'CONFLICT').length
   const [activeTab, setActiveTab] = useState('calendar')
 
@@ -562,7 +562,7 @@ export default function ShortStaysPage() {
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-900"><Home className="h-7 w-7" /></div>
             <h3 className="mt-5 font-serif text-2xl font-semibold text-stone-900">Start with your first property</h3>
             <p className="mt-2 max-w-md text-sm leading-6 text-stone-600">Add a home or apartment, then connect the calendar from Airbnb or another booking channel. Your existing hotel rooms remain separate.</p>
-            <Button onClick={() => setPropertyDialog(true)} className="mt-5 rounded-xl bg-emerald-800 text-white hover:bg-emerald-900"><Plus className="mr-2 h-4 w-4" /> Add your first property</Button>
+            {canManage ? <Button onClick={() => setPropertyDialog(true)} className="mt-5 rounded-xl bg-emerald-800 text-white hover:bg-emerald-900"><Plus className="mr-2 h-4 w-4" /> Add your first property</Button> : <p className="mt-4 text-xs text-stone-500">Ask an owner or manager to add the first short-stay property.</p>}
           </CardContent>
         </Card>
       ) : (
@@ -626,8 +626,8 @@ export default function ShortStaysPage() {
                     {canManage && <Button variant="outline" className="rounded-xl border-stone-300 bg-white" onClick={() => setFeedDialog(true)}>
                       <Link2 className="mr-2 h-4 w-4" /> Connect channel
                     </Button>}
-                    <Button className="rounded-xl bg-emerald-800 text-white hover:bg-emerald-900" onClick={() => setStayDialog(true)}>
-                      <Plus className="mr-2 h-4 w-4" /> Add stay
+                    <Button className="rounded-xl bg-emerald-800 text-white hover:bg-emerald-900" onClick={() => setStayDialog(true)} disabled={!selectedProperty.isActive}>
+                      <Plus className="mr-2 h-4 w-4" /> {selectedProperty.isActive ? 'Add stay' : 'Property paused'}
                     </Button>
                   </div>
                 </CardContent>
