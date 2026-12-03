@@ -84,7 +84,15 @@ export async function PUT(
     }
 
     const updated = await db.order.updateMany({
-      where: { id, businessId: session.businessId },
+      where: {
+        id,
+        businessId: session.businessId,
+        status: existingOrder.status,
+        OR: [
+          { bill: { is: null } },
+          { bill: { is: { paymentStatus: { not: 'PAID' } } } },
+        ],
+      },
       data: {
         ...(tableId !== undefined && { tableId }),
         ...(type !== undefined && { type }),
