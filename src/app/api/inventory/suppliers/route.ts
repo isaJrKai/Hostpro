@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+const createSupplierSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  contactName: z.string().trim().max(120).nullable().optional(),
+  email: z.string().trim().email().max(200).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  address: z.string().trim().max(300).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+}).strict()
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,12 +45,9 @@ export async function POST(request: NextRequest) {
     const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
     if (response) return response
 
-    const body = await request.json()
-    const { name, contactName, email, phone, address, notes } = body
-
-    if (!name) {
-      return NextResponse.json({ error: 'Name is required' }, { status: 400 })
-    }
+    const parsed = createSupplierSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid supplier details', details: parsed.error.issues }, { status: 400 })
+    const { name, contactName, email, phone, address, notes } = parsed.data
 
     const supplier = await db.supplier.create({
       data: {
