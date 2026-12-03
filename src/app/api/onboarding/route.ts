@@ -31,8 +31,18 @@ export async function GET(request: NextRequest) {
 
     if (!business) return NextResponse.json({ onboarded: false }, { status: 404 })
 
+    // Onboarding is queried by staff workspaces; never expose arbitrary KV settings.
+    // Only operational configuration is shared with staff sessions.
+    const exposedSettings = new Set([
+      'navigation', 'businessType', 'defaultTaxRate', 'defaultPrepTime',
+      'serviceCharge', 'openTime', 'closeTime', 'tableNumberFormat',
+      'defaultOrderType', 'autoPrintKitchen', 'receiptFooter',
+      'lowStockAlerts', 'reservationReminders', 'theme',
+    ])
     const settings: Record<string, string> = {}
-    for (const item of business.settings) settings[item.key] = item.value
+    for (const item of business.settings) {
+      if (exposedSettings.has(item.key)) settings[item.key] = item.value
+    }
     const navigation = NAVIGATION_MAP[business.type as BusinessTypeId] ?? NAVIGATION_MAP.BAR
 
     return NextResponse.json({
