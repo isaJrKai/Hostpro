@@ -3,9 +3,8 @@ import { resolveRequestSession } from '@/lib/session-cookie'
 import { db } from '@/lib/db'
 
 export async function getSession(req: NextRequest) {
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  if (!token) return null
-  return validateSession(token)
+  const resolved = await resolveRequestSession(req)
+  return resolved?.session ?? null
 }
 
 export async function requireAuth(req: NextRequest) {
@@ -38,13 +37,9 @@ function isPublicVenueRoute(path: string, method: string): boolean {
 }
 
 export async function resolveVenueContext(req: NextRequest) {
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  if (token) {
-    const session = await validateSession(token)
-    if (!session) {
-      return { businessId: null, isPublic: false, session: null, response: NextResponse.json({ error: 'Session expired or invalid' }, { status: 401 }) }
-    }
-    return { businessId: session.businessId, isPublic: false, session, response: null }
+  const resolved = await resolveRequestSession(req)
+  if (resolved) {
+    return { businessId: resolved.session.businessId, isPublic: false, session: resolved.session, response: null }
   }
 
   if (!isPublicVenueRoute(req.nextUrl.pathname, req.method)) {
@@ -71,12 +66,7 @@ export async function resolveVenueContext(req: NextRequest) {
   return { businessId: business.id, isPublic: true, session: null, response: null }
 }
 
-
-/**
- * Backward-compatible name for older route modules. Unlike the former helper,
- * this implementation never trusts a caller-supplied businessId; public callers
- * must provide the public venue code and authenticated callers use their session.
- */
+/** Backward-compatible name; public callers must still provide a venue code. */
 export async function resolveBusinessContext(req: NextRequest) {
   return resolveVenueContext(req)
 }
