@@ -58,7 +58,11 @@ export async function PUT(
     }
 
     if (number && number !== existingRoom.number) {
-      const duplicateNumber = await db.room.findUnique({ where: { number } });
+      // Room numbers are unique per business (not globally), so the
+      // duplicate check is scoped to this business.
+      const duplicateNumber = await db.room.findFirst({
+        where: { number, businessId: session!.businessId },
+      });
       if (duplicateNumber) {
         return NextResponse.json(
           { error: 'Room number already exists' },
