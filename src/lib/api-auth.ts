@@ -53,3 +53,13 @@ export async function resolveVenueContext(req: NextRequest) {
   }
   return { businessId: business.id, isPublic: true, session: null, response: null }
 }
+
+
+/**
+ * Backward-compatible name for older route modules. Unlike the former helper,
+ * this implementation never trusts a caller-supplied businessId; public callers
+ * must provide the public venue code and authenticated callers use their session.
+ */
+export async function resolveBusinessContext(req: NextRequest) {
+  return resolveVenueContext(req)
+}
