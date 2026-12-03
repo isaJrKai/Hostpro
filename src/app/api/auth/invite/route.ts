@@ -6,8 +6,8 @@ import { z } from 'zod/v4'
 
 const inviteSchema = z.object({
   name: z.string().min(2).max(100),
-  email: z.string().email().max(200),
-  password: z.string().min(6).max(128),
+  email: z.string().trim().email().max(200).transform((value) => value.toLowerCase()),
+  password: z.string().min(10).max(128),
   role: z.enum(['MANAGER', 'ADMIN']),
 })
 
@@ -38,6 +38,13 @@ export async function POST(request: NextRequest) {
         name,
         role,
         businessId: session.businessId,
+        businessMemberships: {
+          create: {
+            businessId: session.businessId,
+            role,
+            isActive: true,
+          },
+        },
       },
       select: { id: true, name: true, email: true, role: true, createdAt: true },
     })
