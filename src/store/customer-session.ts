@@ -25,6 +25,7 @@ interface SelectedItem {
 
 interface CustomerOrder {
   id: string
+  trackingToken: string
   orderNumber: string
   status: string
   items: { name: string; quantity: number; price: number }[]

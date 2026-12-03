@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { format, parseISO } from 'date-fns'
+import { format as formatDate, parseISO } from 'date-fns'
 import {
   Zap,
   Clock,
@@ -620,7 +620,7 @@ export default function FlashSalePage() {
                           </TableCell>
                           <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
                             {sale.endTime
-                              ? format(parseISO(sale.endTime), 'MMM d, yyyy HH:mm')
+                              ? formatDate(parseISO(sale.endTime), 'MMM d, yyyy HH:mm')
                               : '—'}
                           </TableCell>
                         </TableRow>

@@ -42,6 +42,7 @@ function WorkspaceRenderer() {
       setError(null)
       return
     }
+    const activeSession = session
 
     setError(null)
     setWorkspace(null)
@@ -51,7 +52,7 @@ function WorkspaceRenderer() {
     async function loadWorkspace() {
       try {
         let mod: ComponentType
-        switch (session.role as WorkspaceRole) {
+        switch (activeSession.role as WorkspaceRole) {
           case 'OWNER':
             mod = (await import('@/components/workspaces/OwnerWorkspace')).OwnerWorkspace
             break

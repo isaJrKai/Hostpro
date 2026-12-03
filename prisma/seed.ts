@@ -4,27 +4,35 @@ async function seed() {
   try {
     console.log('Seeding database...')
 
-    // Clean existing data (reverse order of dependencies)
-    await db.billItem.deleteMany()
-    await db.bill.deleteMany()
-    await db.orderItem.deleteMany()
-    await db.order.deleteMany()
-    await db.tableReservation.deleteMany()
-    await db.housekeepingTask.deleteMany()
-    await db.roomReservation.deleteMany()
-    await db.menuItem.deleteMany()
-    await db.menuCategory.deleteMany()
-    await db.diningTable.deleteMany()
-    await db.staff.deleteMany()
-    await db.room.deleteMany()
-    await db.roomType.deleteMany()
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Refusing to run demo seed in production')
+    }
 
-    console.log('Cleaned existing data')
+    const org = await db.organization.findFirst({ where: { name: 'Seed Org' } })
+      ?? await db.organization.create({ data: { name: 'Seed Org' } })
+    const existingBusiness = await db.business.findFirst({
+      where: { name: 'Seed Business', organizationId: org.id },
+    })
+    const business = existingBusiness ?? await db.business.create({
+      data: { organizationId: org.id, name: 'Seed Business', type: 'HOTEL' },
+    })
 
-    // 0. Business
-    const org = await db.organization.create({ data: { name: 'Seed Org' } })
-    const business = await db.business.create({ data: { organizationId: org.id, name: 'Seed Business', type: 'HOTEL' } })
-    console.log('Created seed business')
+    // Clear only rows owned by the demo tenant. Never wipe other businesses.
+    await db.billItem.deleteMany({ where: { bill: { businessId: business.id } } })
+    await db.bill.deleteMany({ where: { businessId: business.id } })
+    await db.orderItem.deleteMany({ where: { order: { businessId: business.id } } })
+    await db.order.deleteMany({ where: { businessId: business.id } })
+    await db.tableReservation.deleteMany({ where: { businessId: business.id } })
+    await db.housekeepingTask.deleteMany({ where: { businessId: business.id } })
+    await db.roomReservation.deleteMany({ where: { businessId: business.id } })
+    await db.menuItem.deleteMany({ where: { businessId: business.id } })
+    await db.menuCategory.deleteMany({ where: { businessId: business.id } })
+    await db.diningTable.deleteMany({ where: { businessId: business.id } })
+    await db.staff.deleteMany({ where: { businessId: business.id } })
+    await db.room.deleteMany({ where: { businessId: business.id } })
+    await db.roomType.deleteMany({ where: { businessId: business.id } })
+
+    console.log('Cleaned seed business data')
 
     // 1. Staff
     const staffData = [
@@ -37,7 +45,7 @@ async function seed() {
       { name: 'Robert Martinez', email: 'robert.martinez@hotel.com', phone: '555-0107', role: 'CHEF', department: 'KITCHEN', status: 'ACTIVE', hourlyRate: 28 },
       { name: 'Anna Lee', email: 'anna.lee@hotel.com', phone: '555-0108', role: 'HOUSEKEEPER', department: 'HOUSEKEEPING', status: 'ACTIVE', hourlyRate: 14 },
     ]
-    const staff = await Promise.all(staffData.map((s) => db.staff.create({ data: s })))
+    const staff = await Promise.all(staffData.map((s) => db.staff.create({ data: { ...s, businessId: business.id } })))
     console.log(`Created ${staff.length} staff members`)
 
     // 2. Room Types
@@ -121,7 +129,7 @@ async function seed() {
       { name: 'Chicken Wings', description: '10 wings with choice of buffalo, BBQ, or garlic parmesan', price: 14.99, categoryId: categories[7].id, prepTime: 18 },
       { name: 'Late Night Burger', description: 'Double patty with bacon, cheese, and fries', price: 17.99, categoryId: categories[7].id, prepTime: 15 },
     ]
-    const menuItems = await Promise.all(menuItemsData.map((item) => db.menuItem.create({ data: item })))
+    const menuItems = await Promise.all(menuItemsData.map((item) => db.menuItem.create({ data: { ...item, businessId: business.id } })))
     console.log(`Created ${menuItems.length} menu items`)
 
     // 6. Dining Tables
@@ -184,6 +192,7 @@ async function seed() {
     const order1 = await db.order.create({
       data: {
         orderNumber: 'ORD-' + format(now, 'yyyyMMdd') + '-0001',
+        businessId: business.id,
         tableId: tables[2].id, type: 'DINE_IN', status: 'COMPLETED', totalAmount: 0,
         items: {
           create: [
@@ -199,6 +208,7 @@ async function seed() {
     const order2 = await db.order.create({
       data: {
         orderNumber: 'ORD-' + format(now, 'yyyyMMdd') + '-0002',
+        businessId: business.id,
         tableId: tables[3].id, type: 'DINE_IN', status: 'PREPARING', totalAmount: 0,
         items: {
           create: [
@@ -213,6 +223,7 @@ async function seed() {
     const order3 = await db.order.create({
       data: {
         orderNumber: 'ORD-' + format(now, 'yyyyMMdd') + '-0003',
+        businessId: business.id,
         tableId: tables[5].id, type: 'DINE_IN', status: 'COMPLETED', totalAmount: 0,
         items: {
           create: [
@@ -229,6 +240,7 @@ async function seed() {
     const order4 = await db.order.create({
       data: {
         orderNumber: 'ORD-' + format(now, 'yyyyMMdd') + '-0004',
+        businessId: business.id,
         tableId: tables[0].id, type: 'BAR', status: 'COMPLETED', totalAmount: 0,
         items: {
           create: [
@@ -243,6 +255,7 @@ async function seed() {
     const order5 = await db.order.create({
       data: {
         orderNumber: 'ORD-' + format(now, 'yyyyMMdd') + '-0005',
+        businessId: business.id,
         type: 'ROOM_SERVICE', status: 'READY', totalAmount: 0,
         items: {
           create: [
@@ -259,6 +272,7 @@ async function seed() {
     await db.bill.create({
       data: {
         billNumber: 'BIL-' + format(now, 'yyyyMMdd') + '-0001',
+        businessId: business.id,
         type: 'RESTAURANT', guestName: 'Table T3',
         subtotal: 112.96, taxRate: 0.1, taxAmount: 11.30, discount: 0, totalAmount: 124.26,
         paymentMethod: 'CASH', paymentStatus: 'PAID',
@@ -275,6 +289,7 @@ async function seed() {
     await db.bill.create({
       data: {
         billNumber: 'BIL-' + format(now, 'yyyyMMdd') + '-0002',
+        businessId: business.id,
         type: 'BAR', guestName: 'Bar Customer',
         subtotal: 48.97, taxRate: 0.1, taxAmount: 4.90, discount: 0, totalAmount: 53.87,
         paymentMethod: 'CARD', paymentStatus: 'PAID',
@@ -290,6 +305,7 @@ async function seed() {
     await db.bill.create({
       data: {
         billNumber: 'BIL-' + format(now, 'yyyyMMdd') + '-0003',
+        businessId: business.id,
         type: 'RESTAURANT', guestName: 'Table T6',
         subtotal: 120.83, taxRate: 0.1, taxAmount: 12.08, discount: 0, totalAmount: 132.91,
         paymentStatus: 'UNPAID',

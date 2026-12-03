@@ -16,6 +16,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { useNavigation } from '@/store/navigation';
+import { useAuth } from '@/store/auth';
 import { apiFetch } from '@/lib/api-client';
 
 interface KitchenOrderItem {
@@ -230,6 +231,7 @@ function OrderCard({
 }
 
 export default function KitchenDisplayPage() {
+  const { session } = useAuth();
   const queryClient = useQueryClient();
   const [newOrderFlash, setNewOrderFlash] = useState(false);
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -312,15 +314,18 @@ export default function KitchenDisplayPage() {
           </h1>
         </div>
         <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-zinc-400 hover:text-zinc-100 gap-1.5"
-            onClick={() => useNavigation.getState().setCurrentPage('dashboard')}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Exit
-          </Button>
+{session?.role !== 'KITCHEN' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-zinc-400 hover:text-zinc-100 gap-1.5"
+              onClick={() => useNavigation.getState().setCurrentPage('dashboard')}
+              aria-label="Back to workspace"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to workspace
+            </Button>
+          )}
           <div className="flex items-center gap-2 text-zinc-400">
             <motion.div
               animate={{ opacity: [0.3, 1, 0.3] }}

@@ -1,10 +1,24 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+
+const createAdSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).nullable().optional(),
+  image: z.string().max(1_400_000).nullable().optional(),
+  linkUrl: z.string().trim().max(2048).nullable().optional(),
+  sponsorName: z.string().trim().max(120).nullable().optional(),
+  sponsorLogo: z.string().max(1_400_000).nullable().optional(),
+  placement: z.enum(['ROTATION', 'BANNER', 'SIDEBAR', 'POPUP']).default('ROTATION'),
+  startsAt: z.string().min(1).max(40).nullable().optional(),
+  endsAt: z.string().min(1).max(40).nullable().optional(),
+}).strict()
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
     const ads = await db.ad.findMany({
@@ -20,14 +34,16 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
-    const body = await request.json()
-    const { title, description, image, linkUrl, sponsorName, sponsorLogo, placement, startsAt, endsAt } = body
-
-    if (!title) {
-      return NextResponse.json({ error: 'Title required' }, { status: 400 })
+    const parsed = createAdSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid ad details', details: parsed.error.issues }, { status: 400 })
+    const { title, description, image, linkUrl, sponsorName, sponsorLogo, placement, startsAt, endsAt } = parsed.data
+    const startDate = startsAt ? new Date(startsAt) : null
+    const endDate = endsAt ? new Date(endsAt) : null
+    if ((startsAt && Number.isNaN(startDate!.getTime())) || (endsAt && Number.isNaN(endDate!.getTime())) || (startDate && endDate && endDate <= startDate)) {
+      return NextResponse.json({ error: 'Ad dates are invalid' }, { status: 400 })
     }
 
     const ad = await db.ad.create({
@@ -40,8 +56,8 @@ export async function POST(request: NextRequest) {
         sponsorName: sponsorName || null,
         sponsorLogo: sponsorLogo || null,
         placement: placement || 'ROTATION',
-        startsAt: startsAt ? new Date(startsAt) : null,
-        endsAt: endsAt ? new Date(endsAt) : null,
+        startsAt: startDate,
+        endsAt: endDate,
       },
     })
 

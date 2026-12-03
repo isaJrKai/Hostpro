@@ -48,7 +48,7 @@ export function CustomerCart() {
   const { data: tables, isLoading: tablesLoading } = useQuery<Table[]>({
     queryKey: ['customer-tables', venue?.id],
     queryFn: () =>
-      fetch(`/api/tables?businessId=${venue!.id}`).then((r) => {
+      fetch(`/api/tables?venueCode=${encodeURIComponent(venue!.code)}`).then((r) => {
         if (!r.ok) throw new Error('Failed to load tables')
         return r.json()
       }),
@@ -76,7 +76,7 @@ export function CustomerCart() {
       if (staffNote.trim()) {
         body.staffNote = staffNote.trim()
       }
-      const res = await fetch(`/api/orders?businessId=${venue!.id}`, {
+      const res = await fetch(`/api/orders?venueCode=${encodeURIComponent(venue!.code)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -90,6 +90,7 @@ export function CustomerCart() {
     onSuccess: (order) => {
       setCurrentOrder({
         id: order.id,
+        trackingToken: order.trackingToken,
         orderNumber: order.orderNumber,
         status: order.status,
         items: order.items.map((i: { menuItem: { name: string; price: number }; quantity: number }) => ({
@@ -114,10 +115,10 @@ export function CustomerCart() {
 
   if (cart.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col pb-20">
-        <header className="sticky top-0 z-20 bg-amber-500">
+      <div className="min-h-screen bg-background flex flex-col pb-20">
+        <header className="sticky top-0 z-20 bg-primary">
           <div className="flex items-center h-14 px-4 max-w-lg mx-auto w-full">
-            <Button variant="ghost" size="icon" className="h-10 w-10 -ml-2 text-white hover:bg-amber-600" onClick={() => setStep('menu')}>
+            <Button variant="ghost" size="icon" className="h-10 w-10 -ml-2 text-white hover:bg-primary/90" onClick={() => setStep('menu')}>
               <ArrowLeft className="h-5 w-5" />
               <span className="sr-only">Back</span>
             </Button>
@@ -126,12 +127,12 @@ export function CustomerCart() {
         </header>
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="text-center">
-            <ShoppingCart className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-800 font-semibold text-lg">Your order is empty</p>
-            <p className="text-gray-400 text-sm mt-1">Browse the menu to add items</p>
+            <ShoppingCart className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+            <p className="text-foreground font-semibold text-lg">Your order is empty</p>
+            <p className="text-muted-foreground text-sm mt-1">Browse the menu to add items</p>
             <Button
               onClick={() => setStep('menu')}
-              className="mt-6 rounded-2xl bg-red-500 hover:bg-red-600 text-white cursor-pointer"
+              className="mt-6 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
             >
               Browse Menu
             </Button>
@@ -142,14 +143,14 @@ export function CustomerCart() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col pb-6">
+    <div className="min-h-screen bg-background flex flex-col pb-6">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-amber-500">
+      <header className="sticky top-0 z-20 bg-primary">
         <div className="flex items-center h-14 px-4 max-w-lg mx-auto w-full">
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 -ml-2 shrink-0 text-white hover:bg-amber-600"
+            className="h-10 w-10 -ml-2 shrink-0 text-white hover:bg-primary/90"
             onClick={() => setStep('menu')}
           >
             <ArrowLeft className="h-5 w-5" />
@@ -165,7 +166,7 @@ export function CustomerCart() {
           <Button
             variant={orderType === 'DINE_IN' ? 'default' : 'outline'}
             className={`flex-1 h-11 rounded-2xl font-medium cursor-pointer ${
-              orderType === 'DINE_IN' ? 'bg-red-500 hover:bg-red-600 text-white' : ''
+              orderType === 'DINE_IN' ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''
             }`}
             onClick={() => setOrderType('DINE_IN')}
           >
@@ -174,7 +175,7 @@ export function CustomerCart() {
           <Button
             variant={orderType === 'TAKEOUT' ? 'default' : 'outline'}
             className={`flex-1 h-11 rounded-2xl font-medium cursor-pointer ${
-              orderType === 'TAKEOUT' ? 'bg-red-500 hover:bg-red-600 text-white' : ''
+              orderType === 'TAKEOUT' ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''
             }`}
             onClick={() => setOrderType('TAKEOUT')}
           >
@@ -185,8 +186,8 @@ export function CustomerCart() {
         {/* Table selector */}
         {orderType === 'DINE_IN' && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-gray-400" />
+            <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-muted-foreground" />
               Select your table
             </p>
             {tablesLoading ? (
@@ -200,7 +201,7 @@ export function CustomerCart() {
                 <Button
                   variant={tableId === null ? 'default' : 'outline'}
                   className={`shrink-0 rounded-2xl h-11 cursor-pointer ${
-                    tableId === null ? 'bg-red-500 hover:bg-red-600 text-white' : ''
+                    tableId === null ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''
                   }`}
                   onClick={() => setTable('', '')}
                 >
@@ -211,7 +212,7 @@ export function CustomerCart() {
                     key={t.id}
                     variant={tableId === t.id ? 'default' : 'outline'}
                     className={`shrink-0 rounded-2xl h-11 cursor-pointer ${
-                      tableId === t.id ? 'bg-red-500 hover:bg-red-600 text-white' : ''
+                      tableId === t.id ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : ''
                     }`}
                     onClick={() => setTable(t.id, t.name)}
                   >
@@ -220,7 +221,7 @@ export function CustomerCart() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-gray-400">No tables available right now.</p>
+              <p className="text-sm text-muted-foreground">No tables available right now.</p>
             )}
           </div>
         )}
@@ -229,11 +230,11 @@ export function CustomerCart() {
 
         {/* Cart items */}
         <div className="space-y-3">
-          <h2 className="text-sm font-bold text-gray-800">
+          <h2 className="text-sm font-bold text-foreground">
             {cartCount} {cartCount === 1 ? 'item' : 'items'}
           </h2>
           {cart.map((item) => (
-            <div key={item.menuItemId} className="flex items-center gap-3 bg-white rounded-2xl p-3 shadow-sm">
+            <div key={item.menuItemId} className="flex items-center gap-3 bg-card rounded-2xl p-3 shadow-sm">
               {/* Thumbnail */}
               {item.image ? (
                 <img
@@ -242,15 +243,15 @@ export function CustomerCart() {
                   className="h-14 w-14 rounded-xl object-cover shrink-0"
                 />
               ) : (
-                <div className="h-14 w-14 rounded-xl bg-amber-50 shrink-0 flex items-center justify-center">
-                  <ShoppingCart className="h-5 w-5 text-amber-300" />
+                <div className="h-14 w-14 rounded-xl bg-secondary shrink-0 flex items-center justify-center">
+                  <ShoppingCart className="h-5 w-5 text-hospitality-brass" />
                 </div>
               )}
 
               {/* Name + price */}
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm truncate text-gray-800">{item.name}</p>
-                <p className="text-sm text-red-500 font-bold mt-0.5">{format(item.price)}</p>
+                <p className="font-semibold text-sm truncate text-foreground">{item.name}</p>
+                <p className="text-sm text-hospitality-copper font-bold mt-0.5">{format(item.price)}</p>
               </div>
 
               {/* Qty controls */}
@@ -263,7 +264,7 @@ export function CustomerCart() {
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </Button>
-                <span className="w-7 text-center font-bold text-sm text-gray-800">{item.quantity}</span>
+                <span className="w-7 text-center font-bold text-sm text-foreground">{item.quantity}</span>
                 <Button
                   variant="outline"
                   size="icon"
@@ -282,7 +283,7 @@ export function CustomerCart() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 text-gray-400 hover:text-red-500 ml-1 cursor-pointer"
+                  className="h-9 w-9 text-muted-foreground hover:text-hospitality-copper ml-1 cursor-pointer"
                   onClick={() => removeFromCart(item.menuItemId)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -296,7 +297,7 @@ export function CustomerCart() {
 
         {/* Staff notes */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-700" htmlFor="staff-note">
+          <label className="text-sm font-medium text-foreground" htmlFor="staff-note">
             Special requests (optional)
           </label>
           <Textarea
@@ -305,16 +306,16 @@ export function CustomerCart() {
             value={staffNote}
             onChange={(e) => setStaffNote(e.target.value)}
             rows={3}
-            className="rounded-2xl border-amber-200 resize-none bg-white"
+            className="rounded-2xl border-border resize-none bg-card"
           />
         </div>
 
         {/* Total card */}
-        <div className="bg-amber-50 rounded-2xl border border-amber-200 p-5">
+        <div className="bg-secondary rounded-2xl border border-border p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total</p>
-              <p className="text-2xl font-bold text-red-500">{format(cartTotal)}</p>
+              <p className="text-sm text-muted-foreground">Total</p>
+              <p className="text-2xl font-bold text-hospitality-copper">{format(cartTotal)}</p>
             </div>
           </div>
         </div>
@@ -323,7 +324,7 @@ export function CustomerCart() {
         <Button
           onClick={() => placeOrderMutation.mutate()}
           disabled={placeOrderMutation.isPending}
-          className="w-full h-14 text-lg font-bold rounded-2xl bg-red-500 hover:bg-red-600 text-white cursor-pointer"
+          className="w-full h-14 text-lg font-bold rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
         >
           {placeOrderMutation.isPending ? (
             <>

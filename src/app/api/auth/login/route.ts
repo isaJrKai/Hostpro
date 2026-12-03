@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { verifyPassword, createBusinessSession } from '@/lib/auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -27,7 +28,9 @@ export async function POST(request: NextRequest) {
     const ipKey = `business-login:ip:${clientIp}`
     const emailKey = `business-login:email:${normalizedEmail}`
 
-    if (!checkRateLimit(ipKey, 10, 15 * 60 * 1000) || !checkRateLimit(emailKey, 5, 15 * 60 * 1000)) {
+    const ipAllowed = await checkRateLimit(ipKey, 10, 15 * 60 * 1000)
+    const emailAllowed = await checkRateLimit(emailKey, 5, 15 * 60 * 1000)
+    if (!ipAllowed || !emailAllowed) {
       return NextResponse.json(
         {
           error: 'Too many login attempts. Please wait a few minutes and try again.',
@@ -62,7 +65,7 @@ export async function POST(request: NextRequest) {
       businessId: user.businessId,
     })
 
-    return NextResponse.json({ session })
+    return withSessionCookie({ session: clientSafeSession(session) }, session)
   } catch (error) {
     console.error('Login error:', error)
     return NextResponse.json({ error: 'Login failed' }, { status: 500 })

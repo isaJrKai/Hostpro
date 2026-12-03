@@ -1,10 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+
+const eventFields = {
+  title: z.string().trim().min(1).max(120),
+  description: z.string().max(2000).nullable().optional(),
+  date: z.string().min(1).max(40),
+  time: z.string().trim().min(1).max(30),
+  coverCharge: z.number().finite().min(0).optional(),
+  image: z.string().max(1_400_000).nullable().optional(),
+  isSponsored: z.boolean().optional(),
+  sponsorName: z.string().max(120).nullable().optional(),
+  sponsorLogo: z.string().max(1_400_000).nullable().optional(),
+  isActive: z.boolean().optional(),
+}
+const createEventSchema = z.object(eventFields).strict()
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
     const events = await db.event.findMany({
@@ -27,15 +43,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
-    const body = await request.json()
-    const { title, description, date, time, coverCharge, image, isSponsored, sponsorName, sponsorLogo, isActive } = body
-
-    if (!title || !date || !time) {
-      return NextResponse.json({ error: 'Title, date, and time are required' }, { status: 400 })
-    }
+    const parsed = createEventSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid event details', details: parsed.error.issues }, { status: 400 })
+    if (Number.isNaN(new Date(parsed.data.date).getTime())) return NextResponse.json({ error: 'Event date is invalid' }, { status: 400 })
+    const { title, description, date, time, coverCharge, image, isSponsored, sponsorName, sponsorLogo, isActive } = parsed.data
 
     // Validate base64 image size (max 1MB)
     if (image) {

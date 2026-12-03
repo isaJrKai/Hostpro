@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { format, parseISO, formatDistanceToNow } from 'date-fns'
+import { format as formatDate, parseISO, formatDistanceToNow } from 'date-fns'
 import { useCurrency } from '@/lib/format'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api-client'
@@ -344,8 +344,8 @@ export default function DeliveryPage() {
         if (d.status !== 'DELIVERED') return false
         try {
           return (
-            format(parseISO(d.updatedAt || d.createdAt), 'yyyy-MM-dd') ===
-            format(new Date(), 'yyyy-MM-dd')
+            formatDate(parseISO(d.updatedAt || d.createdAt), 'yyyy-MM-dd') ===
+            formatDate(new Date(), 'yyyy-MM-dd')
           )
         } catch {
           return false
@@ -382,26 +382,8 @@ export default function DeliveryPage() {
   })
 
   // ── Mutations ────────────────────────────────────────────────────────────
-  const createMutation = useMutation({
-    mutationFn: (data: {
-      customerName: string
-      customerPhone: string
-      address: string
-      amount: number
-    }) =>
-      apiFetch('/api/delivery', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }).then((r) => r.json()),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-      queryClient.invalidateQueries({ queryKey: ['delivery-stats'] })
-      toast.success('Delivery order created successfully')
-    },
-    onError: () => {
-      toast.error('Failed to create delivery order')
-    },
-  })
+  // Deliveries are created from priced POS orders, never as an arbitrary amount-only record.
+
 
   const updateStatusMutation = useMutation({
     mutationFn: ({
@@ -514,21 +496,7 @@ export default function DeliveryPage() {
             Track and manage all delivery orders
           </p>
         </div>
-        <Button
-          onClick={() =>
-            createMutation.mutate({
-              customerName: 'Walk-in Customer',
-              customerPhone: '',
-              address: '',
-              amount: 0,
-            })
-          }
-          disabled={createMutation.isPending}
-          className="w-full sm:w-auto"
-        >
-          <Plus className="size-4 mr-2" />
-          New Delivery
-        </Button>
+        <p className="text-sm text-muted-foreground">Create a priced delivery order from POS to add it to this queue.</p>
       </div>
 
       {/* Stats */}

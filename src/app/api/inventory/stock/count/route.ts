@@ -16,6 +16,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'locationId is required' }, { status: 400 })
     }
 
+    const location = await db.location.findFirst({
+      where: { id: locationId, businessId: session.businessId },
+      select: { id: true },
+    })
+    if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
+
     const where: Record<string, unknown> = {
       businessId: session.businessId,
       locationId,
@@ -28,7 +34,7 @@ export async function GET(request: NextRequest) {
     const counts = await db.stockCount.findMany({
       where,
       orderBy: { startedAt: 'desc' },
-      take: Math.min(limit, 200),
+      take: Number.isFinite(limit) ? Math.max(1, Math.min(limit, 200)) : 50,
       include: {
         _count: {
           select: { lines: true },
@@ -53,6 +59,12 @@ export async function POST(request: NextRequest) {
     if (!locationId) {
       return NextResponse.json({ error: 'locationId is required' }, { status: 400 })
     }
+
+    const location = await db.location.findFirst({
+      where: { id: locationId, businessId: session.businessId },
+      select: { id: true },
+    })
+    if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
 
     // Fetch all stock levels at this location for this business
     const stockLevels = await db.stockLevel.findMany({

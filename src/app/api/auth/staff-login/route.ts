@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { verifyPin, createStaffSession } from '@/lib/auth'
+import { verifyPin, hashPin, needsPinRehash, createStaffSession } from '@/lib/auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 const staffLoginSchema = z.object({
   venueCode: z.string().trim().length(6),
   identifier: z.string().trim().min(1).max(64),
-  pin: z.string().trim().length(4).or(z.string().trim().length(6)),
+  pin: z.string().trim().regex(/^(?:\d{4}|\d{6})$/),
 })
 
 export async function POST(request: NextRequest) {
@@ -30,7 +31,9 @@ export async function POST(request: NextRequest) {
     const ipKey = `staff-login:ip:${clientIp}`
     const identityKey = `staff-login:business:${normalizedVenueCode}:${normalizedIdentifier}`
 
-    if (!checkRateLimit(ipKey, 20, 15 * 60 * 1000) || !checkRateLimit(identityKey, 8, 15 * 60 * 1000)) {
+    const ipAllowed = await checkRateLimit(ipKey, 20, 15 * 60 * 1000)
+    const identityAllowed = await checkRateLimit(identityKey, 8, 15 * 60 * 1000)
+    if (!ipAllowed || !identityAllowed) {
       return NextResponse.json(
         {
           error: 'Too many staff login attempts. Please wait a few minutes and try again.',
@@ -68,6 +71,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid PIN' }, { status: 401 })
     }
 
+    if (needsPinRehash(staff.pinHash)) {
+      await db.staff.updateMany({
+        where: { id: staff.id, pinHash: staff.pinHash },
+        data: { pinHash: hashPin(pin) },
+      })
+    }
+
     const session = await createStaffSession({
       id: staff.id,
       role: staff.role,
@@ -75,7 +85,7 @@ export async function POST(request: NextRequest) {
       businessId: staff.businessId || business.id,
     })
 
-    return NextResponse.json({ session })
+    return withSessionCookie({ session: clientSafeSession(session) }, session)
   } catch (error) {
     console.error('Staff login error:', error)
     return NextResponse.json({ error: 'Login failed' }, { status: 500 })

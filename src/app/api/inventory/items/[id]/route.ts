@@ -60,8 +60,24 @@ export async function PUT(
       costPerUnit, sellingPrice, reorderPoint, reorderQty,
     } = body
 
-    const item = await db.inventoryItem.update({
-      where: { id },
+    const [category, unit, supplier] = await Promise.all([
+      categoryId ? db.inventoryCategory.findFirst({ where: { id: categoryId, businessId: session.businessId }, select: { id: true } }) : null,
+      unitId ? db.inventoryUnit.findFirst({ where: { id: unitId, businessId: session.businessId }, select: { id: true } }) : null,
+      supplierId ? db.supplier.findFirst({ where: { id: supplierId, businessId: session.businessId }, select: { id: true } }) : null,
+    ])
+    if ((categoryId && !category) || (unitId && !unit) || (supplierId && !supplier)) {
+      return NextResponse.json({ error: 'One or more inventory references do not belong to this venue' }, { status: 400 })
+    }
+
+    const numericValues = [costPerUnit, sellingPrice, reorderPoint, reorderQty]
+      .filter((value) => value !== undefined && value !== null)
+      .map(Number)
+    if (numericValues.some((value) => !Number.isFinite(value) || value < 0)) {
+      return NextResponse.json({ error: 'Inventory quantities and prices must be finite, non-negative numbers' }, { status: 400 })
+    }
+
+    const updated = await db.inventoryItem.updateMany({
+      where: { id, businessId: session.businessId },
       data: {
         ...(name && { name }),
         ...(description !== undefined && { description: description || null }),
@@ -74,12 +90,13 @@ export async function PUT(
         ...(reorderPoint !== undefined && { reorderPoint: Number(reorderPoint) }),
         ...(reorderQty !== undefined && { reorderQty: Number(reorderQty) }),
       },
-      include: {
-        category: true,
-        unit: true,
-        supplier: true,
-      },
     })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Inventory item changed. Reload and try again.' }, { status: 409 })
+    const item = await db.inventoryItem.findFirst({
+      where: { id, businessId: session.businessId },
+      include: { category: true, unit: true, supplier: true },
+    })
+    if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 })
 
     return NextResponse.json(item)
   } catch (error) {
@@ -105,10 +122,13 @@ export async function DELETE(
       return NextResponse.json({ error: 'Item not found' }, { status: 404 })
     }
 
-    const item = await db.inventoryItem.update({
-      where: { id },
+    const updated = await db.inventoryItem.updateMany({
+      where: { id, businessId: session.businessId },
       data: { isArchived: true },
     })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Inventory item changed. Reload and try again.' }, { status: 409 })
+    const item = await db.inventoryItem.findFirst({ where: { id, businessId: session.businessId } })
+    if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 })
 
     return NextResponse.json(item)
   } catch (error) {

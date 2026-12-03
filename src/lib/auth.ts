@@ -1,31 +1,30 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { db } from './db'
 
-// ==================== PASSWORD HASHING ====================
-
 const SCRYPT_KEYLEN = 64
 const SCRYPT_COST = 16384
 const SCRYPT_BLOCK_SIZE = 8
 const SCRYPT_PARALLELIZATION = 1
+const SCRYPT_SEPARATOR = String.fromCharCode(36)
+
+// ==================== PASSWORD HASHING ====================
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex')
   const derivedKey = scryptSync(password, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_COST,
-    r: SCRYPT_BLOCK_SIZE,
-    p: SCRYPT_PARALLELIZATION,
+    N: SCRYPT_COST, r: SCRYPT_BLOCK_SIZE, p: SCRYPT_PARALLELIZATION,
+    maxmem: 64 * 1024 * 1024,
   })
-  return `${salt}:${derivedKey.toString('hex')}`
+  return salt + ':' + derivedKey.toString('hex')
 }
 
-function verifyPassword(password: string, hash: string): boolean {
-  const [salt, key] = hash.split(':')
-  if (!salt || !key) return false
+function verifyPassword(password: string, encodedHash: string): boolean {
+  const [salt, key] = encodedHash.split(':')
+  if (!salt || !/^[a-f0-9]{128}$/.test(key || '')) return false
   try {
     const derivedKey = scryptSync(password, salt, SCRYPT_KEYLEN, {
-      N: SCRYPT_COST,
-      r: SCRYPT_BLOCK_SIZE,
-      p: SCRYPT_PARALLELIZATION,
+      N: SCRYPT_COST, r: SCRYPT_BLOCK_SIZE, p: SCRYPT_PARALLELIZATION,
+      maxmem: 64 * 1024 * 1024,
     })
     return timingSafeEqual(Buffer.from(key, 'hex'), derivedKey)
   } catch {
@@ -33,23 +32,45 @@ function verifyPassword(password: string, hash: string): boolean {
   }
 }
 
-// ==================== PIN HASHING ====================
+// ==================== STAFF PIN HASHING ====================
 
 function hashPin(pin: string): string {
-  const salt = randomBytes(8).toString('hex')
-  const hash = createHash('sha256').update(`${salt}:${pin}`).digest('hex')
-  return `${salt}:${hash}`
+  const salt = randomBytes(16).toString('hex')
+  const derivedKey = scryptSync(pin, salt, SCRYPT_KEYLEN, {
+    N: SCRYPT_COST, r: SCRYPT_BLOCK_SIZE, p: SCRYPT_PARALLELIZATION,
+    maxmem: 64 * 1024 * 1024,
+  })
+  return ['scrypt', String(SCRYPT_COST), String(SCRYPT_BLOCK_SIZE),
+    String(SCRYPT_PARALLELIZATION), salt, derivedKey.toString('hex')].join(SCRYPT_SEPARATOR)
 }
 
-function verifyPin(pin: string, hash: string): boolean {
-  const [salt, key] = hash.split(':')
-  if (!salt || !key) return false
+function verifyPin(pin: string, encodedHash: string): boolean {
   try {
-    const computed = createHash('sha256').update(`${salt}:${pin}`).digest('hex')
-    return timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(computed, 'hex'))
+    const parts = encodedHash.split(SCRYPT_SEPARATOR)
+    if (parts.length === 6 && parts[0] === 'scrypt') {
+      const [, cost, blockSize, parallelization, salt, key] = parts
+      if (Number(cost) !== SCRYPT_COST || Number(blockSize) !== SCRYPT_BLOCK_SIZE ||
+          Number(parallelization) !== SCRYPT_PARALLELIZATION ||
+          !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{128}$/.test(key)) return false
+      const derivedKey = scryptSync(pin, salt, SCRYPT_KEYLEN, {
+        N: SCRYPT_COST, r: SCRYPT_BLOCK_SIZE, p: SCRYPT_PARALLELIZATION,
+        maxmem: 64 * 1024 * 1024,
+      })
+      return timingSafeEqual(Buffer.from(key, 'hex'), derivedKey)
+    }
+
+    // Verify legacy salted SHA-256 once, then upgrade after successful login.
+    const [salt, key] = encodedHash.split(':')
+    if (!salt || !/^[a-f0-9]{64}$/.test(key || '')) return false
+    const legacyDigest = createHash('sha256').update(salt + ':' + pin).digest('hex')
+    return timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(legacyDigest, 'hex'))
   } catch {
     return false
   }
+}
+
+function needsPinRehash(encodedHash: string): boolean {
+  return !encodedHash.startsWith('scrypt' + SCRYPT_SEPARATOR)
 }
 
 // ==================== SESSION TOKENS ====================
@@ -58,12 +79,16 @@ function generateSessionToken(): string {
   return randomBytes(32).toString('hex')
 }
 
-const SESSION_DURATION_MS = 24 * 60 * 60 * 1000 // 24 hours
-const STAFF_SESSION_DURATION_MS = 8 * 60 * 60 * 1000 // 8 hours (staff shifts)
+/** Only the SHA-256 digest of a high-entropy session bearer token is stored. */
+export function hashSessionToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+const SESSION_DURATION_MS = 24 * 60 * 60 * 1000
+const STAFF_SESSION_DURATION_MS = 8 * 60 * 60 * 1000
 
 // ==================== ROLE MAPPING ====================
 
-// Map staff database roles to workspace roles
 const STAFF_ROLE_MAP: Record<string, string> = {
   SERVER: 'WAITER',
   WAITER: 'WAITER',
@@ -104,33 +129,15 @@ export async function createBusinessSession(user: { id: string; role: string; na
 
   const token = generateSessionToken()
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS)
-
   await db.session.create({
-    data: {
-      token,
-      userId: user.id,
-      identity: 'business',
-      expiresAt,
-    },
+    data: { token: hashSessionToken(token), userId: user.id, businessId: user.businessId, identity: 'business', expiresAt },
   })
-
-  // Update last login
-  await db.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  })
+  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
 
   return {
-    token,
-    identity: 'business',
-    userId: user.id,
-    role: user.role,
-    name: user.name,
-    businessId: user.businessId,
-    businessName: business.name,
-    businessType: business.type,
-    currency: business.currency,
-    expiresAt: expiresAt.toISOString(),
+    token, identity: 'business', userId: user.id, role: user.role, name: user.name,
+    businessId: user.businessId, businessName: business.name, businessType: business.type,
+    currency: business.currency, expiresAt: expiresAt.toISOString(),
   }
 }
 
@@ -143,112 +150,93 @@ export async function createStaffSession(staff: { id: string; role: string; name
 
   const token = generateSessionToken()
   const expiresAt = new Date(Date.now() + STAFF_SESSION_DURATION_MS)
-  const role = mapStaffRole(staff.role)
-
   await db.session.create({
-    data: {
-      token,
-      staffId: staff.id,
-      identity: 'staff',
-      expiresAt,
-    },
+    data: { token: hashSessionToken(token), staffId: staff.id, businessId: staff.businessId, identity: 'staff', expiresAt },
   })
 
   return {
-    token,
-    identity: 'staff',
-    staffId: staff.id,
-    role,
-    name: staff.name,
-    businessId: staff.businessId,
-    businessName: business.name,
-    businessType: business.type,
-    currency: business.currency,
-    expiresAt: expiresAt.toISOString(),
+    token, identity: 'staff', staffId: staff.id, role: mapStaffRole(staff.role), name: staff.name,
+    businessId: staff.businessId, businessName: business.name, businessType: business.type,
+    currency: business.currency, expiresAt: expiresAt.toISOString(),
   }
 }
 
 export async function validateSession(token: string): Promise<SessionData | null> {
   if (!token) return null
-
   try {
-    const session = await db.session.findUnique({
-      where: { token },
-      include: {
-        user: {
-          select: { id: true, role: true, name: true, businessId: true, isActive: true },
-        },
-        staff: {
-          select: { id: true, role: true, name: true, businessId: true, status: true },
-        },
-      },
-    })
+    const tokenHash = hashSessionToken(token)
+    const include = {
+      user: { select: { id: true, role: true, name: true, businessId: true, isActive: true } },
+      staff: { select: { id: true, role: true, name: true, businessId: true, status: true } },
+    } as const
+
+    let session = await db.session.findUnique({ where: { token: tokenHash }, include })
+    if (!session) {
+      // Keep existing sessions alive while migrating their plaintext DB token.
+      const legacySession = await db.session.findUnique({ where: { token }, include })
+      if (legacySession) {
+        await db.session.updateMany({
+          where: { id: legacySession.id, token },
+          data: { token: tokenHash },
+        })
+        session = await db.session.findUnique({ where: { token: tokenHash }, include })
+      }
+    }
 
     if (!session) return null
     if (new Date() > session.expiresAt) {
       await db.session.delete({ where: { id: session.id } })
       return null
     }
-
-    // Check user/staff is still active
     if (session.userId && session.user && !session.user.isActive) return null
     if (session.staffId && session.staff && session.staff.status !== 'ACTIVE') return null
 
-    const businessId = session.user?.businessId || session.staff?.businessId
-    if (!businessId) {
-      console.error('[validateSession] Session has no businessId:', session.id)
+    const businessId = session.businessId
+    let identity: 'business' | 'staff'
+    let role: string
+    let userId: string | undefined
+    let staffId: string | undefined
+    let name: string
+
+    if (session.identity === 'business' && session.user) {
+      const membership = await db.businessMembership.findUnique({
+        where: { userId_businessId: { userId: session.user.id, businessId } },
+        select: { role: true, isActive: true },
+      })
+      if (!membership?.isActive) return null
+      identity = 'business'
+      userId = session.user.id
+      role = membership.role
+      name = session.user.name
+    } else if (session.identity === 'staff' && session.staff) {
+      if (session.staff.businessId !== businessId) return null
+      identity = 'staff'
+      staffId = session.staff.id
+      role = mapStaffRole(session.staff.role)
+      name = session.staff.name
+    } else {
+      console.error('[validateSession] Orphaned session:', session.id, 'identity:', session.identity)
       return null
     }
 
     const business = await db.business.findUnique({
       where: { id: businessId },
-      select: { name: true, type: true, currency: true },
+      select: { name: true, type: true, currency: true, onboardingComplete: true },
     })
-    if (!business) {
-      console.error('[validateSession] Business not found for id:', businessId)
-      return null
-    }
+    if (!business?.onboardingComplete) return null
 
-    if (session.identity === 'business' && session.user) {
-      return {
-        token: session.token,
-        identity: 'business',
-        userId: session.user.id,
-        role: session.user.role,
-        name: session.user.name,
-        businessId: session.user.businessId,
-        businessName: business.name,
-        businessType: business.type,
-        currency: business.currency,
-        expiresAt: session.expiresAt.toISOString(),
-      }
+    return {
+      token, identity,
+      ...(userId ? { userId } : {}),
+      ...(staffId ? { staffId } : {}),
+      role, name, businessId, businessName: business.name,
+      businessType: business.type, currency: business.currency,
+      expiresAt: session.expiresAt.toISOString(),
     }
-
-    if (session.identity === 'staff' && session.staff) {
-      return {
-        token: session.token,
-        identity: 'staff',
-        staffId: session.staff.id,
-        role: mapStaffRole(session.staff.role),
-        name: session.staff.name,
-        businessId: session.staff.businessId,
-        businessName: business.name,
-        businessType: business.type,
-        currency: business.currency,
-        expiresAt: session.expiresAt.toISOString(),
-      }
-    }
-
-    // Session exists but identity/user/staff data is inconsistent
-    console.error('[validateSession] Orphaned session:', session.id, 'identity:', session.identity)
-    return null
   } catch (error) {
-    // Only swallow known-safe errors (expired/missing tokens).
-    // Re-throw unexpected errors so callers can handle them properly.
     if (error instanceof Error && (error.message.includes('record not found') || error.message.includes('Unique constraint'))) {
       return null
     }
-    // Unexpected error — log with full context and re-throw
     console.error('[validateSession] Unexpected error validating token:', error)
     throw error
   }
@@ -256,12 +244,11 @@ export async function validateSession(token: string): Promise<SessionData | null
 
 export async function destroySession(token: string): Promise<void> {
   try {
-    await db.session.deleteMany({ where: { token } })
+    const tokenHash = hashSessionToken(token)
+    await db.session.deleteMany({ where: { token: { in: [tokenHash, token] } } })
   } catch {
-    // Session may not exist
+    // Session may already have expired or been revoked.
   }
 }
 
-// ==================== HELPERS ====================
-
-export { hashPassword, verifyPassword, hashPin, verifyPin }
+export { hashPassword, verifyPassword, hashPin, verifyPin, needsPinRehash }

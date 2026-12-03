@@ -38,6 +38,8 @@ model Business {
   locations           Location[]
   settings            SystemSetting[]
   users               User[]
+  sessions            Session[]
+  memberships         BusinessMembership[]
   staffMembers        Staff[]
 
   // Relations — Menu & Orders
@@ -74,6 +76,7 @@ model Business {
   // Relations — Loyalty
   loyaltyRules        LoyaltyRule[]
   customerLoyalty     CustomerLoyalty[]
+  loyaltyStamps       LoyaltyStamp[]
 }
 
 model Location {
@@ -130,6 +133,22 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
+  businessMemberships BusinessMembership[]
+}
+
+model BusinessMembership {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  role       String   @default("OWNER")
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, businessId])
+  @@index([businessId, role])
 }
 
 model Session {
@@ -139,9 +158,22 @@ model Session {
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   staffId   String?
   staff     Staff?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   identity  String   // "business" or "staff"
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([businessId])
+}
+
+model RateLimitBucket {
+  key             String   @id
+  count           Int      @default(0)
+  windowStartedAt DateTime
+  expiresAt       DateTime
+
+  @@index([expiresAt])
 }
 
 model Staff {
@@ -156,7 +188,7 @@ model Staff {
   hireDate       DateTime    @default(now())
   hourlyRate     Decimal?    @db.Decimal(10, 2)
   pinHash        String?
-  staffCode      String?     @unique
+  staffCode      String?
   businessId     String
   business       Business    @relation(fields: [businessId], references: [id])
   createdAt      DateTime    @default(now())
@@ -164,6 +196,8 @@ model Staff {
   sessions       Session[]
   receivedKudos  StaffKudos[]
   kudos          Kudos[]
+
+  @@unique([businessId, staffCode])
 }
 
 // =====================================================================
@@ -236,12 +270,13 @@ model TableReservation {
 
 model Order {
   id              String       @id @default(cuid())
-  orderNumber     String       @unique
+  orderNumber     String
   businessId      String
   business        Business     @relation(fields: [businessId], references: [id])
   tableId         String?
   table           DiningTable? @relation(fields: [tableId], references: [id])
   reservationId   String?
+  trackingTokenHash String?      @unique
   type            String       @default("DINE_IN") // DINE_IN, TAKEAWAY, DELIVERY
   status          String       @default("PENDING") // PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED
   staffNote       String?
@@ -252,9 +287,14 @@ model Order {
   riderName       String?      // Assigned delivery rider
   riderPhone      String?      // Rider contact
   items           OrderItem[]
+  bill            Bill?
+  loyaltyStamps   LoyaltyStamp[]
   totalAmount     Decimal     @db.Decimal(10, 2) @default(0)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+
+  @@unique([businessId, orderNumber])
+  @@unique([id, businessId])
 }
 
 model OrderItem {
@@ -277,21 +317,28 @@ model OrderItem {
 
 model Bill {
   id            String     @id @default(cuid())
-  billNumber    String     @unique
+  billNumber    String     
   type          String     @default("RESTAURANT") // RESTAURANT, BAR, HOTEL, MINIBAR
   guestName     String
   businessId    String
   business      Business   @relation(fields: [businessId], references: [id])
   items         BillItem[]
+  sourceOrderId String?    @unique
+  sourceOrder   Order?      @relation(fields: [sourceOrderId], references: [id])
   subtotal      Decimal    @db.Decimal(10, 2) @default(0)
   taxRate       Float      @default(0.1)
   taxAmount     Decimal    @db.Decimal(10, 2) @default(0)
   discount      Decimal    @db.Decimal(10, 2) @default(0)
   totalAmount   Decimal    @db.Decimal(10, 2) @default(0)
   paymentMethod String?    // CASH, CARD, MOBILE, ROOM_CHARGE
+  paymentReference String?
+  paidAt        DateTime?
+  paidBy        String?
   paymentStatus String     @default("UNPAID") // UNPAID, PARTIAL, PAID
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  @@unique([businessId, billNumber])
 }
 
 model BillItem {
@@ -326,7 +373,7 @@ model RoomType {
 
 model Room {
   id           String             @id @default(cuid())
-  number       String             @unique
+  number       String
   floor        Int                @default(1)
   typeId       String
   type         RoomType           @relation(fields: [typeId], references: [id])
@@ -337,6 +384,8 @@ model Room {
   housekeeping HousekeepingTask[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
+
+  @@unique([businessId, number])
 }
 
 model RoomReservation {
@@ -659,6 +708,9 @@ model LoyaltyRule {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   customerLoyalty CustomerLoyalty[]
+  loyaltyStamps   LoyaltyStamp[]
+
+  @@unique([id, businessId])
 }
 
 model CustomerLoyalty {
@@ -668,10 +720,31 @@ model CustomerLoyalty {
   rule         LoyaltyRule @relation(fields: [ruleId], references: [id])
   businessId   String
   business     Business    @relation(fields: [businessId], references: [id])
+  // Existing totals remain as legacy balances; every new stamp creates an order-backed LoyaltyStamp row.
   stampsCount  Int         @default(0)
   redeemed     Boolean     @default(false)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  loyaltyStamps LoyaltyStamp[]
 
-  @@unique([customerPhone, ruleId])
+  @@unique([businessId, customerPhone, ruleId])
+  @@unique([id, businessId, ruleId])
+}
+
+model LoyaltyStamp {
+  id                String          @id @default(cuid())
+  businessId        String
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  customerLoyaltyId String
+  customerLoyalty   CustomerLoyalty @relation(fields: [customerLoyaltyId, businessId, ruleId], references: [id, businessId, ruleId], onDelete: Restrict)
+  ruleId            String
+  rule              LoyaltyRule     @relation(fields: [ruleId, businessId], references: [id, businessId], onDelete: Restrict)
+  orderId           String
+  order             Order           @relation(fields: [orderId, businessId], references: [id, businessId], onDelete: Restrict)
+  stampedBy         String
+  createdAt         DateTime        @default(now())
+
+  @@unique([businessId, orderId, ruleId])
+  @@index([businessId, customerLoyaltyId, createdAt])
+  @@index([ruleId])
 }

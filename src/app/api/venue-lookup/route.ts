@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 
 export async function GET(request: NextRequest) {
   try {
-    const code = request.nextUrl.searchParams.get('code')
-    if (!code || code.length !== 6) {
-      return NextResponse.json({ error: 'Venue code must be 6 characters' }, { status: 400 })
+    const code = request.nextUrl.searchParams.get('code')?.trim().toUpperCase()
+    if (!code || !/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+      return NextResponse.json({ error: 'Venue code must be 6 valid characters' }, { status: 400 })
+    }
+
+    const ip = getClientIp(request)
+    if (!(await checkRateLimit(`venue-lookup-short:${ip}`, 30, 15 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: 'Too many venue lookups. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(15 * 60 * 1000)) } },
+      )
     }
 
     const business = await db.business.findUnique({
-      where: { venueCode: code.toUpperCase() },
+      where: { venueCode: code },
       select: { name: true, type: true, onboardingComplete: true },
     })
 

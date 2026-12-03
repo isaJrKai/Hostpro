@@ -18,8 +18,8 @@ export function StaffSignIn({ onBack, onSuccess }: StaffSignInProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (pin.length < 4) {
-      setError('PIN must be 4-6 digits')
+    if (pin.length !== 4 && pin.length !== 6) {
+      setError('Use a 6-digit PIN. Existing 4-digit PINs remain supported.')
       return
     }
     setError('')
@@ -118,7 +118,7 @@ export function StaffSignIn({ onBack, onSuccess }: StaffSignInProps) {
                 <input
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="4-6 digit PIN"
+                  placeholder="6-digit PIN (legacy 4-digit accepted)"
                   required
                   maxLength={6}
                   type="tel"
@@ -144,7 +144,7 @@ export function StaffSignIn({ onBack, onSuccess }: StaffSignInProps) {
                 </button>
                 <button
                   type="submit"
-                  disabled={loading || pin.length < 4}
+                  disabled={loading || (pin.length !== 4 && pin.length !== 6)}
                   className="flex-1 h-11 rounded-lg bg-foreground text-background text-sm font-medium transition-colors hover:bg-foreground/90 disabled:opacity-40 flex items-center justify-center gap-2"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -52,30 +52,33 @@ export async function GET(request: NextRequest) {
 
     const enriched = stockLevels
       .map((sl) => {
-        const stockValue = sl.quantity * sl.item.costPerUnit
+        const stockValue = Number(sl.quantity) * Number(sl.item.costPerUnit)
         const isLowStock = sl.quantity <= sl.item.reorderPoint && sl.item.reorderPoint > 0
 
         if (lowStock && !isLowStock) return null
 
+        const itemDetails = {
+          id: sl.item.id,
+          name: sl.item.name,
+          sku: sl.item.sku,
+          description: sl.item.description,
+          reorderPoint: sl.item.reorderPoint,
+          reorderQty: sl.item.reorderQty,
+          category: sl.item.category,
+          unit: sl.item.unit,
+          ...(session.role !== 'KITCHEN' ? {
+            costPerUnit: sl.item.costPerUnit,
+            sellingPrice: sl.item.sellingPrice,
+          } : {}),
+        }
         return {
           id: sl.id,
           itemId: sl.itemId,
           locationId: sl.locationId,
           quantity: sl.quantity,
-          stockValue,
+          ...(session.role !== 'KITCHEN' ? { stockValue } : {}),
           isLowStock,
-          item: {
-            id: sl.item.id,
-            name: sl.item.name,
-            sku: sl.item.sku,
-            description: sl.item.description,
-            costPerUnit: sl.item.costPerUnit,
-            sellingPrice: sl.item.sellingPrice,
-            reorderPoint: sl.item.reorderPoint,
-            reorderQty: sl.item.reorderQty,
-            category: sl.item.category,
-            unit: sl.item.unit,
-          },
+          item: itemDetails,
         }
       })
       .filter(Boolean)

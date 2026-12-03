@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { format, parseISO, isAfter, isBefore } from 'date-fns'
+import { format as formatDate, parseISO, isAfter, isBefore } from 'date-fns'
 import { toast } from 'sonner'
 import { useCurrency } from '@/lib/format'
 import { apiFetch } from '@/lib/api-client'
@@ -620,12 +620,12 @@ export default function PromotionsPage() {
                           <div className="flex items-center gap-4 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Calendar className="size-3" />
-                              {format(parseISO(promo.startDate), 'MMM d, yyyy')}
+                              {formatDate(parseISO(promo.startDate), 'MMM d, yyyy')}
                             </span>
                             <span className="text-border">→</span>
                             <span className="flex items-center gap-1">
                               <Calendar className="size-3" />
-                              {format(parseISO(promo.endDate), 'MMM d, yyyy')}
+                              {formatDate(parseISO(promo.endDate), 'MMM d, yyyy')}
                             </span>
                           </div>
 

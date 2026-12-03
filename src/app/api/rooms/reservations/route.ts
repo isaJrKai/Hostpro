@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 import { differenceInDays } from 'date-fns';
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
   if (response) return response
 
   try {
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
+    const status = searchParams.get('status')
+    const allowedStatuses = ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW']
+    if (status && !allowedStatuses.includes(status)) return NextResponse.json({ error: 'Invalid reservation status' }, { status: 400 })
 
-    const where: Record<string, unknown> = { businessId: session!.businessId };
-    if (status) {
-      where.status = status;
-    }
+    const where: Record<string, unknown> = { businessId: session!.businessId }
+    if (status) where.status = status
 
     const reservations = await db.roomReservation.findMany({
       where,
@@ -37,19 +38,23 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
   if (response) return response
 
   try {
-    const body = await request.json();
-    const { guestName, guestEmail, guestPhone, roomId, checkIn, checkOut, adults, children, notes } = body;
-
-    if (!guestName || !roomId || !checkIn || !checkOut) {
-      return NextResponse.json(
-        { error: 'Guest name, room ID, check-in, and check-out are required' },
-        { status: 400 }
-      );
-    }
+    const parsed = z.object({
+      guestName: z.string().trim().min(2).max(120),
+      guestEmail: z.string().trim().email().max(200).nullable().optional(),
+      guestPhone: z.string().trim().max(30).nullable().optional(),
+      roomId: z.string().min(1).max(64),
+      checkIn: z.string().min(1).max(40),
+      checkOut: z.string().min(1).max(40),
+      adults: z.number().int().min(1).max(20).default(1),
+      children: z.number().int().min(0).max(20).default(0),
+      notes: z.string().max(1000).nullable().optional(),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid reservation details', details: parsed.error.issues }, { status: 400 })
+    const { guestName, guestEmail, guestPhone, roomId, checkIn, checkOut, adults, children, notes } = parsed.data
 
     // Verify room exists and belongs to this business
     const room = await db.room.findFirst({
@@ -63,12 +68,24 @@ export async function POST(request: NextRequest) {
     // Check date validity
     const checkInDate = new Date(checkIn);
     const checkOutDate = new Date(checkOut);
-    if (checkOutDate <= checkInDate) {
+    if (Number.isNaN(checkInDate.getTime()) || Number.isNaN(checkOutDate.getTime()) || checkOutDate <= checkInDate) {
       return NextResponse.json(
         { error: 'Check-out date must be after check-in date' },
         { status: 400 }
       );
     }
+
+    const overlapping = await db.roomReservation.findFirst({
+      where: {
+        roomId,
+        businessId: session.businessId,
+        status: { in: ['CONFIRMED', 'CHECKED_IN'] },
+        checkIn: { lt: checkOutDate },
+        checkOut: { gt: checkInDate },
+      },
+      select: { id: true },
+    })
+    if (overlapping) return NextResponse.json({ error: 'This room is already reserved for part of those dates' }, { status: 409 })
 
     // Calculate total amount (days * roomType.basePrice)
     const days = differenceInDays(checkOutDate, checkInDate);

@@ -11,7 +11,7 @@ import {
   Clock,
   Loader2,
   Sparkles,
-  X,
+  ArrowLeft,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigation } from '@/store/navigation';
@@ -95,7 +95,7 @@ function formatCountdown(minutes: number): string {
 export default function CustomerDisplayPage() {
   const { data: settings } = useQuery<HotelSettings>({
     queryKey: ['settings'],
-    queryFn: () => fetch('/api/settings').then((r) => r.json()),
+    queryFn: () => apiFetch('/api/settings').then((r) => { if (!r.ok) throw new Error('Failed to load venue settings'); return r.json() }),
     refetchInterval: 30000,
   });
 
@@ -125,11 +125,12 @@ export default function CustomerDisplayPage() {
       <Button
         variant="ghost"
         size="sm"
-        className="absolute top-3 right-3 z-50 text-zinc-600 hover:text-zinc-200 hover:bg-zinc-800"
+        className="absolute top-3 right-3 z-50 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
         onClick={() => useNavigation.getState().setCurrentPage('dashboard')}
+        aria-label="Back to workspace"
       >
-        <X className="h-4 w-4 mr-1" />
-        Exit
+        <ArrowLeft className="h-4 w-4 mr-1" />
+        Back to workspace
       </Button>
       {/* Background animated gradient */}
       <motion.div

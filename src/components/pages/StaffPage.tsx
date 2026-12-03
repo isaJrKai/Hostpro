@@ -34,7 +34,7 @@ const roleBadge: Record<string, string> = {
 }
 const statusBadge: Record<string, string> = { ACTIVE: 'bg-emerald-100 text-emerald-800', ON_LEAVE: 'bg-amber-100 text-amber-800', INACTIVE: 'bg-rose-100 text-rose-800' }
 
-const emptyForm = { name: '', email: '', phone: '', role: 'SERVER', department: 'RESTAURANT', status: 'ACTIVE', hireDate: '', hourlyRate: '' }
+const emptyForm = { name: '', email: '', phone: '', role: 'SERVER', department: 'RESTAURANT', status: 'ACTIVE', hireDate: '', hourlyRate: '', pin: '' }
 
 export default function StaffPage() {
   const queryClient = useQueryClient()
@@ -54,9 +54,23 @@ export default function StaffPage() {
   }, [isError])
 
   const saveStaff = useMutation({
-    mutationFn: () => {
-      if (editStaff) return apiFetch(`/api/staff/${editStaff.id}`, { method: 'PUT', body: JSON.stringify({ ...form, hourlyRate: form.hourlyRate ? parseFloat(form.hourlyRate) : null }) }).then((r) => r.json())
-      return apiFetch('/api/staff', { method: 'POST', body: JSON.stringify({ ...form, hourlyRate: form.hourlyRate ? parseFloat(form.hourlyRate) : null }) }).then((r) => r.json())
+    mutationFn: async () => {
+      const payload = { ...form, hourlyRate: form.hourlyRate ? parseFloat(form.hourlyRate) : null }
+      const response = editStaff
+        ? await apiFetch(`/api/staff/${editStaff.id}`, { method: 'PUT', body: JSON.stringify({ ...payload, pin: undefined }) })
+        : await apiFetch('/api/staff', { method: 'POST', body: JSON.stringify(payload) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Failed to save staff member')
+
+      if (editStaff && form.pin) {
+        const pinResponse = await apiFetch('/api/staff/set-pin', {
+          method: 'PUT',
+          body: JSON.stringify({ staffId: editStaff.id, pin: form.pin }),
+        })
+        const pinResult = await pinResponse.json()
+        if (!pinResponse.ok) throw new Error(pinResult.error || 'Failed to set staff PIN')
+      }
+      return result
     },
     onSuccess: () => { toast.success(editStaff ? 'Staff updated' : 'Staff added'); setDialogOpen(false); setEditStaff(null); setForm(emptyForm); queryClient.invalidateQueries({ queryKey: ['staff'] }) },
     onError: (e: Error) => toast.error(e.message || 'Failed'),
@@ -69,7 +83,7 @@ export default function StaffPage() {
   })
 
   const openDialog = (s?: StaffMember) => {
-    if (s) { setEditStaff(s); setForm({ name: s.name, email: s.email, phone: s.phone || '', role: s.role, department: s.department, status: s.status, hireDate: s.hireDate?.split('T')[0] || '', hourlyRate: s.hourlyRate?.toString() || '' }) }
+    if (s) { setEditStaff(s); setForm({ name: s.name, email: s.email, phone: s.phone || '', role: s.role, department: s.department, status: s.status, hireDate: s.hireDate?.split('T')[0] || '', hourlyRate: s.hourlyRate?.toString() || '', pin: '' }) }
     else { setEditStaff(null); setForm(emptyForm) }
     setDialogOpen(true)
   }
@@ -139,9 +153,14 @@ export default function StaffPage() {
                 <div><Label>Status</Label><Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['ACTIVE', 'ON_LEAVE', 'INACTIVE'].map((s) => <SelectItem key={s} value={s}>{s.replace('_', ' ')}</SelectItem>)}</SelectContent></Select></div>
                 <div><Label>Hourly Rate ({currencySymbol})</Label><Input type="number" step="0.01" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })} /></div>
               </div>
+              <div>
+                <Label>{editStaff ? 'New 6-digit PIN (optional)' : '6-digit Staff PIN'}</Label>
+                <Input type="password" inputMode="numeric" maxLength={6} value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="Set staff sign-in PIN" />
+                <p className="mt-1 text-xs text-muted-foreground">A six-digit PIN lets this staff member sign in. Leave it blank when editing to keep the current PIN.</p>
+              </div>
               <div><Label>Hire Date</Label><Input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
             </div>
-            <DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button><Button onClick={() => saveStaff.mutate()} disabled={!form.name || !form.email || saveStaff.isPending}>Save</Button></DialogFooter>
+            <DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button><Button onClick={() => saveStaff.mutate()} disabled={!form.name || !form.email || (!editStaff && form.pin.length !== 6) || (form.pin.length > 0 && form.pin.length !== 6) || saveStaff.isPending}>Save</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

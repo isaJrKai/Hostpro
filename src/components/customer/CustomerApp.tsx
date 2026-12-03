@@ -53,7 +53,7 @@ function BottomNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 bg-amber-500 safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-30 bg-primary safe-area-bottom">
       <div className="max-w-lg mx-auto flex">
         {items.map((item) => {
           const isActive = active === item.id

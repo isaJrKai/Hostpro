@@ -1,19 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { validateSession } from '@/lib/auth'
+import { resolveRequestSession } from '@/lib/session-cookie'
+import { db } from '@/lib/db'
 
-/**
- * Extract and validate session from request headers.
- * Returns session data or null if not authenticated.
- */
 export async function getSession(req: NextRequest) {
-  const token = req.headers.get('authorization')?.replace('Bearer ', '')
-  if (!token) return null
-  return validateSession(token)
+  const resolved = await resolveRequestSession(req)
+  return resolved?.session ?? null
 }
 
-/**
- * Require authentication. Returns session or sends 401 response.
- */
 export async function requireAuth(req: NextRequest) {
   const session = await getSession(req)
   if (!session) {
@@ -22,9 +15,6 @@ export async function requireAuth(req: NextRequest) {
   return { session, response: null }
 }
 
-/**
- * Require a specific role. Returns session or sends 403 response.
- */
 export async function requireRole(req: NextRequest, roles: string[]) {
   const { session, response } = await requireAuth(req)
   if (response) return { session: null, response }
@@ -35,47 +25,48 @@ export async function requireRole(req: NextRequest, roles: string[]) {
 }
 
 /**
- * Get the business ID from a session, ensuring it matches.
+ * Resolve the active venue for an authenticated operator or a public customer.
+ * Public requests identify a venue by its public code, never by a raw businessId.
  */
-export function getBusinessId(session: { businessId: string }): string {
-  return session.businessId
+function isPublicVenueRoute(path: string, method: string): boolean {
+  const verb = method.toUpperCase()
+  if (verb === 'POST' && path === '/api/orders') return true
+  if (verb === 'GET' && (path === '/api/menu/items' || path === '/api/tables' || path === '/api/flash-sale/active')) return true
+  if (verb === 'POST' && /^\/api\/events\/[^/]+\/(rsvp|react)$/.test(path)) return true
+  return false
 }
 
-/**
- * Resolve business context from a public (unauthenticated) request.
- * Expects a `businessId` query parameter.
- * Returns { businessId, response: null } on success, or { businessId: null, response } on failure.
- */
-export async function resolveBusinessContext(req: NextRequest) {
-  const { searchParams } = new URL(req.url)
-  const businessId = searchParams.get('businessId')
-  if (!businessId) {
-    return { businessId: null, response: NextResponse.json({ error: 'businessId query parameter is required' }, { status: 400 }) }
+export async function resolveVenueContext(req: NextRequest) {
+  const resolved = await resolveRequestSession(req)
+  if (resolved) {
+    return { businessId: resolved.session.businessId, isPublic: false, session: resolved.session, response: null }
   }
-  return { businessId, response: null }
-}
 
-/**
- * Dual-auth: Accept either a Bearer token (staff/business) OR a ?businessId= param (customer).
- * Returns { businessId, response: null } on success.
- * Used for endpoints that both authenticated staff and public customers can access.
- */
-export async function resolveBusinessId(req: NextRequest): Promise<{ businessId: string | null; response: NextResponse | null }> {
-  // 1. Try Bearer token
-  const token = req.headers.get('authorization')?.replace('Bearer ', '')
-  if (token) {
-    try {
-      const session = await validateSession(token)
-      if (session) return { businessId: session.businessId, response: null }
-    } catch {
-      // fall through to query param
+  if (!isPublicVenueRoute(req.nextUrl.pathname, req.method)) {
+    return {
+      businessId: null,
+      isPublic: true,
+      session: null,
+      response: NextResponse.json({ error: 'Authentication required' }, { status: 401 }),
     }
   }
 
-  // 2. Fall back to ?businessId= query param
-  const { searchParams } = new URL(req.url)
-  const businessId = searchParams.get('businessId')
-  if (businessId) return { businessId, response: null }
+  const venueCode = new URL(req.url).searchParams.get('venueCode')?.trim().toUpperCase()
+  if (!venueCode || venueCode.length !== 6) {
+    return { businessId: null, isPublic: true, session: null, response: NextResponse.json({ error: 'A valid venue code is required' }, { status: 400 }) }
+  }
 
-  return { businessId: null, response: NextResponse.json({ error: 'Authentication required — provide a Bearer token or businessId query parameter' }, { status: 401 }) }
+  const business = await db.business.findUnique({
+    where: { venueCode },
+    select: { id: true, onboardingComplete: true },
+  })
+  if (!business?.onboardingComplete) {
+    return { businessId: null, isPublic: true, session: null, response: NextResponse.json({ error: 'Venue not found' }, { status: 404 }) }
+  }
+  return { businessId: business.id, isPublic: true, session: null, response: null }
+}
+
+/** Backward-compatible name; public callers must still provide a venue code. */
+export async function resolveBusinessContext(req: NextRequest) {
+  return resolveVenueContext(req)
 }

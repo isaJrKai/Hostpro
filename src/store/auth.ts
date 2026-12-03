@@ -48,19 +48,18 @@ export const useAuth = create<AuthState>()(
       setInitialized: () => set({ isInitialized: true, isLoading: false }),
       logout: () => {
         const token = get().session?.token
-        if (token) {
-          fetch('/api/auth/logout', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => {})
-        }
+        fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }).catch(() => {})
         set({ session: null, isLoading: false, isInitialized: true })
       },
     }),
     {
       name: 'hostpro-auth',
       partialize: (state) => ({
-        session: state.session,
+        session: state.session ? { ...state.session, token: '' } : null,
       }),
     }
   )

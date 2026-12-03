@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
+
+
+const updateMenuCategorySchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  type: z.enum(['FOOD', 'DRINK', 'DESSERT', 'SPECIAL']).optional(),
+  sortOrder: z.number().int().min(0).max(10000).optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, { message: 'At least one category field is required' })
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER']);
   if (response) return response;
 
   try {
     const { id } = await params;
-    const body = await request.json();
-    const { name, type, sortOrder } = body;
+    const parsed = updateMenuCategorySchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid menu category', details: parsed.error.issues }, { status: 400 })
 
     const existingCategory = await db.menuCategory.findFirst({
       where: { id, businessId: session.businessId },
@@ -24,14 +32,13 @@ export async function PUT(
       );
     }
 
-    const category = await db.menuCategory.update({
-      where: { id },
-      data: {
-        ...(name && { name }),
-        ...(type && { type }),
-        ...(sortOrder !== undefined && { sortOrder }),
-      },
-    });
+    const updated = await db.menuCategory.updateMany({
+      where: { id, businessId: session.businessId },
+      data: parsed.data,
+    })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Menu category changed. Reload and try again.' }, { status: 409 })
+    const category = await db.menuCategory.findFirst({ where: { id, businessId: session.businessId } })
+    if (!category) return NextResponse.json({ error: 'Category not found' }, { status: 404 })
 
     return NextResponse.json(category);
   } catch (error) {
@@ -47,7 +54,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER']);
   if (response) return response;
 
   try {
@@ -73,7 +80,8 @@ export async function DELETE(
       );
     }
 
-    await db.menuCategory.delete({ where: { id } });
+    const deleted = await db.menuCategory.deleteMany({ where: { id, businessId: session.businessId } })
+    if (deleted.count !== 1) return NextResponse.json({ error: 'Category not found or changed' }, { status: 404 })
     return NextResponse.json({ message: 'Category deleted successfully' });
   } catch (error) {
     console.error('Error deleting menu category:', error);

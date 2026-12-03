@@ -1,15 +1,21 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
 import { resolveBusinessContext } from '@/lib/api-auth'
+import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 
 export async function GET(req: NextRequest) {
   const ctx = await resolveBusinessContext(req)
   if (ctx.response) return ctx.response
 
+  const clientIp = getClientIp(req)
+  if (!(await checkRateLimit(`loyalty-lookup:${clientIp}`, 20, 60 * 1000))) {
+    return NextResponse.json({ error: 'Too many loyalty lookups. Try again shortly.' }, { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(60 * 1000)) } })
+  }
+
   const { searchParams } = new URL(req.url)
   const phone = searchParams.get('phone')
 
-  if (!phone) {
+  if (!phone || phone.length < 5 || phone.length > 30) {
     return NextResponse.json({ error: 'Phone parameter is required' }, { status: 400 })
   }
 
@@ -36,6 +42,7 @@ export async function GET(req: NextRequest) {
     readyToRedeem: completCards.length,
     loyalties: allLoyalties.map((l) => ({
       id: l.id,
+      ruleId: l.ruleId,
       ruleName: l.rule.name,
       stampsCount: l.stampsCount,
       requiredStamps: l.rule.requiredStamps,

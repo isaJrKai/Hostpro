@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'WAITER', 'BARTENDER']);
   if (response) return response;
 
   try {
@@ -43,13 +44,20 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'WAITER', 'BARTENDER']);
   if (response) return response;
 
   try {
     const { id } = await params;
-    const body = await request.json();
-    const { name, capacity, location, status } = body;
+    const parsed = z.object({
+      name: z.string().trim().min(1).max(40).optional(),
+      capacity: z.number().int().min(1).max(40).optional(),
+      location: z.string().trim().max(120).nullable().optional(),
+      status: z.enum(['AVAILABLE', 'OCCUPIED', 'RESERVED', 'MAINTENANCE']).optional(),
+    }).strict().refine((value) => Object.keys(value).length > 0, { message: 'At least one table field is required' })
+      .safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid table details', details: parsed.error.issues }, { status: 400 })
+    const { name, capacity, location, status } = parsed.data
 
     const existingTable = await db.diningTable.findFirst({
       where: { id, businessId: session!.businessId },
@@ -58,16 +66,18 @@ export async function PUT(
       return NextResponse.json({ error: 'Table not found' }, { status: 404 });
     }
 
-    const table = await db.diningTable.update({
-      where: { id },
+    const updated = await db.diningTable.updateMany({
+      where: { id, businessId: session.businessId },
       data: {
-        ...(name && { name }),
+        ...(name !== undefined && { name }),
         ...(capacity !== undefined && { capacity }),
         ...(location !== undefined && { location }),
-        ...(status && { status }),
+        ...(status !== undefined && { status }),
       },
-    });
-
+    })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Table changed. Reload and try again.' }, { status: 409 })
+    const table = await db.diningTable.findFirst({ where: { id, businessId: session.businessId } })
+    if (!table) return NextResponse.json({ error: 'Table not found' }, { status: 404 })
     return NextResponse.json(table);
   } catch (error) {
     console.error('Error updating dining table:', error);
@@ -82,7 +92,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN']);
   if (response) return response;
 
   try {
@@ -101,7 +111,10 @@ export async function DELETE(
       );
     }
 
-    await db.diningTable.delete({ where: { id } });
+    const deleted = await db.diningTable.deleteMany({
+      where: { id, businessId: session.businessId, status: { not: 'OCCUPIED' } },
+    })
+    if (deleted.count !== 1) return NextResponse.json({ error: 'Table not found, occupied, or changed' }, { status: 409 })
     return NextResponse.json({ message: 'Table deleted successfully' });
   } catch (error) {
     console.error('Error deleting dining table:', error);

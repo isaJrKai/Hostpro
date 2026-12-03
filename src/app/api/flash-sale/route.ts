@@ -1,10 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+
+const createFlashSaleSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  discount: z.number().finite().min(1).max(100),
+  categories: z.array(z.string().min(1).max(64)).max(100).default([]),
+  sponsorText: z.string().trim().max(500).nullable().optional(),
+  startsAt: z.string().min(1).max(40),
+  endsAt: z.string().min(1).max(40),
+}).strict()
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
     const { searchParams } = new URL(request.url)
@@ -26,14 +37,23 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
-    const body = await request.json()
-    const { title, discount, categories, sponsorText, startsAt, endsAt } = body
-
-    if (!discount || !startsAt || !endsAt) {
-      return NextResponse.json({ error: 'Discount, start time, and end time are required' }, { status: 400 })
+    const parsed = createFlashSaleSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid flash sale details', details: parsed.error.issues }, { status: 400 })
+    const { title, discount, categories, sponsorText, startsAt, endsAt } = parsed.data
+    const startDate = new Date(startsAt)
+    const endDate = new Date(endsAt)
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      return NextResponse.json({ error: 'Flash sale dates are invalid' }, { status: 400 })
+    }
+    if (categories.length) {
+      const owned = await db.menuCategory.findMany({
+        where: { id: { in: categories }, businessId: session.businessId },
+        select: { id: true },
+      })
+      if (owned.length !== new Set(categories).size) return NextResponse.json({ error: 'One or more categories do not belong to this venue' }, { status: 400 })
     }
 
     // Deactivate any currently active flash sale and create new one atomically
@@ -43,11 +63,11 @@ export async function POST(request: NextRequest) {
         data: {
           businessId: session.businessId,
           title: title || 'Flash Sale!',
-          discount: parseFloat(discount),
+          discount,
           categories: JSON.stringify(categories || []),
           sponsorText: sponsorText ?? null,
-          startsAt: new Date(startsAt),
-          endsAt: new Date(endsAt),
+          startsAt: startDate,
+          endsAt: endDate,
           isActive: true,
         },
       })

@@ -1,37 +1,53 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+const deliveryUpdateSchema = z.object({
+  status: z.enum(['PENDING', 'ASSIGNED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']).optional(),
+  riderName: z.string().trim().min(2).max(100).nullable().optional(),
+  riderPhone: z.string().trim().min(5).max(30).nullable().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, { message: 'At least one delivery field is required' })
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
     if (response) return response
 
     const { id } = await params
-    const body = await request.json()
-    const { deliveryStatus, riderName, riderPhone, status } = body
+    const parsed = deliveryUpdateSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid delivery update', details: parsed.error.issues }, { status: 400 })
 
-    const order = await db.order.findFirst({ where: { id, businessId: session.businessId } })
-    if (!order) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 })
-    }
-
-    const updateData: Record<string, unknown> = {}
-    if (deliveryStatus) updateData.deliveryStatus = deliveryStatus
-    if (riderName !== undefined) updateData.riderName = riderName || null
-    if (riderPhone !== undefined) updateData.riderPhone = riderPhone || null
-    if (status) updateData.status = status
-
-    const updated = await db.order.update({
-      where: { id },
-      data: updateData,
-      include: { items: { include: { menuItem: true } } },
+    const updated = await db.order.updateMany({
+      where: { id, businessId: session.businessId, type: 'DELIVERY' },
+      data: {
+        ...(parsed.data.status !== undefined ? { deliveryStatus: parsed.data.status } : {}),
+        ...(parsed.data.riderName !== undefined ? { riderName: parsed.data.riderName } : {}),
+        ...(parsed.data.riderPhone !== undefined ? { riderPhone: parsed.data.riderPhone } : {}),
+      },
     })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Delivery not found or changed' }, { status: 404 })
 
-    return NextResponse.json(updated)
+    const order = await db.order.findFirst({
+      where: { id, businessId: session.businessId, type: 'DELIVERY' },
+      select: {
+        id: true, orderNumber: true, deliveryName: true, deliveryPhone: true,
+        deliveryAddress: true, riderName: true, riderPhone: true,
+        deliveryStatus: true, createdAt: true, updatedAt: true, totalAmount: true,
+      },
+    })
+    if (!order) return NextResponse.json({ error: 'Delivery not found' }, { status: 404 })
+    return NextResponse.json({
+      ...order,
+      customerName: order.deliveryName ?? 'Customer',
+      customerPhone: order.deliveryPhone ?? '',
+      address: order.deliveryAddress ?? '',
+      status: order.deliveryStatus ?? 'PENDING',
+      amount: Number(order.totalAmount),
+    })
   } catch (error) {
     console.error('Delivery update error:', error)
     return NextResponse.json({ error: 'Failed to update delivery' }, { status: 500 })

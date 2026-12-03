@@ -74,22 +74,13 @@ function HomeContent() {
 
     const token = useAuth.getState().session?.token
 
-    if (!token) {
-      setInitialized()
-      return
-    }
-
-    const session = useAuth.getState().session!
-    if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
-      setSession(null)
-      setInitialized()
-      return
-    }
-
     ;(async () => {
       try {
+        const headers = token ? { Authorization: `Bearer ${token}` } : undefined
         const res = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${token}` },
+          headers,
+          credentials: 'same-origin',
+          cache: 'no-store',
         })
         if (res.ok) {
           const data = await res.json()
@@ -99,7 +90,8 @@ function HomeContent() {
           setSession(null)
         }
       } catch {
-        // Server not available — keep persisted session for offline use
+        // Never keep an unvalidated browser session as an offline credential.
+        setSession(null)
       } finally {
         setInitialized()
       }

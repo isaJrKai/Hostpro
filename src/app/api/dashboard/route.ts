@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { startOfDay, endOfDay } from 'date-fns'
-import { requireAuth } from '@/lib/api-auth'
+import { requireRole } from '@/lib/api-auth'
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireAuth(request)
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
     const now = new Date()
@@ -28,24 +28,25 @@ export async function GET(request: NextRequest) {
       completedOrders,
       cancelledOrders,
     ] = await Promise.all([
-      db.room.count(),
-      db.room.count({ where: { status: 'OCCUPIED' } }),
-      db.room.count({ where: { status: 'AVAILABLE' } }),
-      db.room.count({ where: { status: 'MAINTENANCE' } }),
-      db.room.count({ where: { status: 'RESERVED' } }),
-      db.order.count({ where: { createdAt: { gte: todayStart, lte: todayEnd } } }),
-      db.bill.findMany({ where: { paymentStatus: 'PAID', updatedAt: { gte: todayStart, lte: todayEnd } } }),
-      db.roomReservation.count({ where: { status: 'CHECKED_IN' } }),
+      db.room.count({ where: { businessId: session.businessId } }),
+      db.room.count({ where: { businessId: session.businessId, status: 'OCCUPIED' } }),
+      db.room.count({ where: { businessId: session.businessId, status: 'AVAILABLE' } }),
+      db.room.count({ where: { businessId: session.businessId, status: 'MAINTENANCE' } }),
+      db.room.count({ where: { businessId: session.businessId, status: 'RESERVED' } }),
+      db.order.count({ where: { businessId: session.businessId, createdAt: { gte: todayStart, lte: todayEnd } } }),
+      db.bill.findMany({ where: { businessId: session.businessId, paymentStatus: 'PAID', updatedAt: { gte: todayStart, lte: todayEnd } } }),
+      db.roomReservation.count({ where: { businessId: session.businessId, status: 'CHECKED_IN' } }),
       db.order.findMany({
+        where: { businessId: session.businessId },
         take: 10,
         orderBy: { createdAt: 'desc' },
         include: { table: true, items: { include: { menuItem: true } } },
       }),
-      db.order.count({ where: { status: 'PENDING' } }),
-      db.order.count({ where: { status: 'PREPARING' } }),
-      db.order.count({ where: { status: 'READY' } }),
-      db.order.count({ where: { status: 'COMPLETED' } }),
-      db.order.count({ where: { status: 'CANCELLED' } }),
+      db.order.count({ where: { businessId: session.businessId, status: 'PENDING' } }),
+      db.order.count({ where: { businessId: session.businessId, status: 'PREPARING' } }),
+      db.order.count({ where: { businessId: session.businessId, status: 'READY' } }),
+      db.order.count({ where: { businessId: session.businessId, status: 'COMPLETED' } }),
+      db.order.count({ where: { businessId: session.businessId, status: 'CANCELLED' } }),
     ])
 
     const todayRevenue = allBills.reduce((sum, b) => sum + Number(b.totalAmount), 0)

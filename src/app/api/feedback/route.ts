@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
+import { z } from 'zod/v4'
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,8 +13,15 @@ export async function GET(request: NextRequest) {
     const categoryFilter = searchParams.get('category')
 
     const where: Record<string, unknown> = { businessId: session.businessId }
-    if (ratingFilter) where.rating = parseInt(ratingFilter, 10)
-    if (categoryFilter && categoryFilter !== 'all') where.category = categoryFilter
+    if (ratingFilter) {
+      const rating = Number(ratingFilter)
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) return NextResponse.json({ error: 'Rating filter must be between 1 and 5' }, { status: 400 })
+      where.rating = rating
+    }
+    if (categoryFilter && categoryFilter !== 'all') {
+      if (categoryFilter.length > 80) return NextResponse.json({ error: 'Category filter is too long' }, { status: 400 })
+      where.category = categoryFilter
+    }
 
     const feedback = await db.customerFeedback.findMany({
       where,
@@ -69,26 +77,22 @@ export async function POST(request: NextRequest) {
     const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
     if (response) return response
 
-    const body = await request.json()
-    const { rating, category, comment, customerName } = body
-
-    if (!rating || rating < 1 || rating > 5) {
-      return NextResponse.json({ error: 'Rating must be between 1 and 5' }, { status: 400 })
-    }
-    if (!category) {
-      return NextResponse.json({ error: 'Category is required' }, { status: 400 })
-    }
-    if (!comment || comment.trim().length < 5) {
-      return NextResponse.json({ error: 'Comment must be at least 5 characters' }, { status: 400 })
-    }
+    const parsed = z.object({
+      rating: z.number().int().min(1).max(5),
+      category: z.string().trim().min(1).max(80),
+      comment: z.string().trim().min(5).max(2000),
+      customerName: z.string().trim().max(120).nullable().optional(),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid feedback details', details: parsed.error.issues }, { status: 400 })
+    const { rating, category, comment, customerName } = parsed.data
 
     const feedback = await db.customerFeedback.create({
       data: {
         businessId: session.businessId,
         customerName: customerName || null,
-        rating: Number(rating),
+        rating,
         category,
-        comment: comment.trim(),
+        comment,
       },
     })
 

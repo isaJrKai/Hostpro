@@ -53,17 +53,17 @@ export function VenueEntry() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-400 to-amber-500 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md border-0 shadow-xl rounded-3xl py-8 px-6 gap-0">
         <CardContent className="px-0 flex flex-col items-center text-center gap-6">
           {/* Shopping bag icon */}
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-50">
-            <ShoppingBag className="h-8 w-8 text-red-500" />
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary">
+            <ShoppingBag className="h-8 w-8 text-primary" />
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-800">Welcome</h1>
-            <p className="text-gray-500 text-base">
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">Welcome</h1>
+            <p className="text-muted-foreground text-base">
               Enter your venue code to get started
             </p>
           </div>
@@ -78,8 +78,8 @@ export function VenueEntry() {
                 disabled={loading}
                 className="
                   h-14 text-center text-2xl font-mono font-bold tracking-[0.3em]
-                  uppercase border-2 border-amber-200 focus-visible:border-amber-500 focus-visible:ring-amber-500/20
-                  rounded-2xl transition-colors bg-gray-50
+                  uppercase border-2 border-input focus-visible:border-ring focus-visible:ring-ring/20
+                  rounded-2xl transition-colors bg-muted
                 "
                 maxLength={6}
                 autoComplete="off"
@@ -94,7 +94,7 @@ export function VenueEntry() {
                     key={i}
                     className={`h-2.5 w-2.5 rounded-full transition-colors ${
                       i < code.length
-                        ? 'bg-amber-500 scale-110'
+                        ? 'bg-primary scale-110'
                         : 'bg-gray-200'
                     }`}
                   />
@@ -105,7 +105,7 @@ export function VenueEntry() {
             <Button
               type="submit"
               disabled={loading || code.length !== 6}
-              className="w-full h-14 text-base font-bold rounded-2xl bg-red-500 hover:bg-red-600 text-white cursor-pointer"
+              className="w-full h-14 text-base font-bold rounded-2xl bg-secondary0 hover:bg-red-600 text-white cursor-pointer"
             >
               {loading ? (
                 <>
@@ -118,7 +118,7 @@ export function VenueEntry() {
             </Button>
           </form>
 
-          <p className="text-sm text-gray-400 max-w-xs leading-relaxed">
+          <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
             Don&apos;t know the code? Ask your server for the 6-digit venue code.
           </p>
         </CardContent>

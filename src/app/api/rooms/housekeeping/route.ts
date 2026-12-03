@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
@@ -27,19 +28,21 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
-    const body = await request.json();
-    const { roomId, type, priority, assignedTo, notes, scheduledAt } = body;
-
-    if (!roomId) {
-      return NextResponse.json(
-        { error: 'Room ID is required' },
-        { status: 400 }
-      );
-    }
+    const parsed = z.object({
+      roomId: z.string().min(1).max(64),
+      type: z.enum(['CLEANING', 'MAINTENANCE', 'INSPECTION', 'TURNDOWN']).default('CLEANING'),
+      priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).default('NORMAL'),
+      assignedTo: z.string().trim().max(100).nullable().optional(),
+      notes: z.string().max(1000).nullable().optional(),
+      scheduledAt: z.string().min(1).max(40).optional(),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid housekeeping task', details: parsed.error.issues }, { status: 400 })
+    const { roomId, type, priority, assignedTo, notes, scheduledAt } = parsed.data
+    if (scheduledAt && Number.isNaN(new Date(scheduledAt).getTime())) return NextResponse.json({ error: 'Scheduled date is invalid' }, { status: 400 })
 
     // Verify room exists and belongs to this business
     const room = await db.room.findFirst({ where: { id: roomId, businessId: session!.businessId } });

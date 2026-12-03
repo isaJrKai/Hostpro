@@ -12,6 +12,8 @@ import { StepConfirmation } from './StepConfirmation'
 import { ArrowLeft, ArrowRight, Loader2, Wine } from 'lucide-react'
 import { toast } from 'sonner'
 import { motion, AnimatePresence } from 'framer-motion'
+import { apiFetch } from '@/lib/api-client'
+import { useAuth, type AuthSession } from '@/store/auth'
 
 const STEPS = [
   { title: 'Business Type', component: StepBusinessType },
@@ -40,6 +42,7 @@ export function OnboardingWizard() {
   } = useOnboardingStore()
 
   const { setConfig } = useAppConfig()
+  const { setSession } = useAuth()
   const { setCurrentPage } = useNavigation()
 
   const validateStep = useCallback((): boolean => {
@@ -100,7 +103,7 @@ export function OnboardingWizard() {
         locationEmail: locationEmail.trim() || null,
       }
 
-      const res = await fetch('/api/onboarding', {
+      const res = await apiFetch('/api/venues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -112,6 +115,13 @@ export function OnboardingWizard() {
       }
 
       const data = await res.json()
+      const switchRes = await apiFetch('/api/venues/switch', {
+        method: 'POST',
+        body: JSON.stringify({ businessId: data.business.id }),
+      })
+      if (!switchRes.ok) throw new Error('Venue created, but could not activate it. Select it from the venue switcher.')
+      const switchData = await switchRes.json()
+      setSession(switchData.session as AuthSession)
 
       setConfig({
         business: {
@@ -128,7 +138,7 @@ export function OnboardingWizard() {
       })
 
       reset()
-      toast.success('Welcome! Your business is ready.')
+      toast.success('Your new venue is ready.')
       setCurrentPage('dashboard')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong'
@@ -149,12 +159,12 @@ export function OnboardingWizard() {
   const isFirstStep = safeStep === 0
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+    <div className="min-h-screen flex flex-col bg-background">
       <div className="flex-shrink-0 border-b bg-background/80 backdrop-blur-sm">
         <div className="max-w-2xl mx-auto px-4 py-4 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Wine className="h-4 w-4" />
               </div>
               <span className="font-bold text-lg tracking-tight">HostPro</span>
@@ -175,7 +185,7 @@ export function OnboardingWizard() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 style={{
-                  backgroundColor: i <= step ? 'var(--color-amber-500)' : 'var(--color-muted)',
+                  backgroundColor: i <= step ? 'var(--primary)' : 'var(--color-muted)',
                 }}
               />
             ))}
@@ -223,7 +233,7 @@ export function OnboardingWizard() {
               <Button
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="gap-2 bg-amber-500 hover:bg-amber-600 text-white min-w-[180px]"
+                className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground min-w-[180px]"
               >
                 {isSubmitting ? (
                   <>
@@ -231,13 +241,13 @@ export function OnboardingWizard() {
                     Creating...
                   </>
                 ) : (
-                  'Create My Business'
+                  'Create Venue'
                 )}
               </Button>
             ) : (
               <Button
                 onClick={handleNext}
-                className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <span>Continue</span>
                 <ArrowRight className="h-4 w-4" />
