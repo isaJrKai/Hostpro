@@ -11,7 +11,7 @@ const createRoomSchema = z.object({
 }).strict()
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
