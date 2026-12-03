@@ -22,7 +22,7 @@ export async function POST(
     }
 
     const ip = getClientIp(request)
-    if (!checkRateLimit(`event-react:${ctx.businessId}:${id}:${ip}`, 20, 15 * 60 * 1000)) {
+    if (!(await checkRateLimit(`event-react:${ctx.businessId}:${id}:${ip}`, 20, 15 * 60 * 1000))) {
       return NextResponse.json(
         { error: 'Too many reactions. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(15 * 60 * 1000)) } },
