@@ -1,3 +1,4 @@
+import { randomInt } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { hashPassword, createBusinessSession } from '@/lib/auth'
@@ -7,7 +8,7 @@ import { OUTLET_MAP, NAVIGATION_MAP, type BusinessTypeId } from '@/lib/business-
 function generateVenueCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   let code = ''
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)]
+  for (let i = 0; i < 6; i++) code += chars[randomInt(chars.length)]
   return code
 }
 
@@ -16,7 +17,7 @@ const registerSchema = z.object({
   businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
   ownerName: z.string().min(2).max(100),
   ownerEmail: z.string().email().max(200),
-  ownerPassword: z.string().min(6).max(128),
+  ownerPassword: z.string().min(10).max(128),
   currency: z.string().min(1),
   timezone: z.string().min(1),
   language: z.string().min(1),
@@ -41,16 +42,9 @@ export async function POST(request: NextRequest) {
     const data = parsed.data
     const businessType = data.businessType as BusinessTypeId
 
-    // Check if business already exists
-    const existingBusiness = await db.business.findFirst({
-      where: { onboardingComplete: true },
-    })
-    if (existingBusiness) {
-      return NextResponse.json({ error: 'Business already exists. Please sign in.' }, { status: 409 })
-    }
-
     // Check if email already exists
-    const existingUser = await db.user.findUnique({ where: { email: data.ownerEmail } })
+    const normalizedOwnerEmail = data.ownerEmail.toLowerCase().trim()
+    const existingUser = await db.user.findUnique({ where: { email: normalizedOwnerEmail } })
     if (existingUser) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 })
     }
@@ -93,12 +87,16 @@ export async function POST(request: NextRequest) {
       // Create the owner user
       const user = await tx.user.create({
         data: {
-          email: data.ownerEmail,
+          email: normalizedOwnerEmail,
           passwordHash,
           name: data.ownerName,
           role: 'OWNER',
           businessId: business.id,
         },
+      })
+
+      await tx.businessMembership.create({
+        data: { userId: user.id, businessId: business.id, role: 'OWNER', isActive: true },
       })
 
       // Save navigation config

@@ -109,6 +109,7 @@ export async function createBusinessSession(user: { id: string; role: string; na
     data: {
       token,
       userId: user.id,
+      businessId: user.businessId,
       identity: 'business',
       expiresAt,
     },
@@ -149,6 +150,7 @@ export async function createStaffSession(staff: { id: string; role: string; name
     data: {
       token,
       staffId: staff.id,
+      businessId: staff.businessId,
       identity: 'staff',
       expiresAt,
     },
@@ -190,65 +192,60 @@ export async function validateSession(token: string): Promise<SessionData | null
       return null
     }
 
-    // Check user/staff is still active
     if (session.userId && session.user && !session.user.isActive) return null
     if (session.staffId && session.staff && session.staff.status !== 'ACTIVE') return null
 
-    const businessId = session.user?.businessId || session.staff?.businessId
-    if (!businessId) {
-      console.error('[validateSession] Session has no businessId:', session.id)
+    const businessId = session.businessId
+    let role: string
+    let identity: 'business' | 'staff'
+    let userId: string | undefined
+    let staffId: string | undefined
+    let name: string
+
+    if (session.identity === 'business' && session.user) {
+      const membership = await db.businessMembership.findUnique({
+        where: { userId_businessId: { userId: session.user.id, businessId } },
+        select: { role: true, isActive: true },
+      })
+      if (!membership?.isActive) return null
+      identity = 'business'
+      userId = session.user.id
+      role = membership.role
+      name = session.user.name
+    } else if (session.identity === 'staff' && session.staff) {
+      if (session.staff.businessId !== businessId) return null
+      identity = 'staff'
+      staffId = session.staff.id
+      role = mapStaffRole(session.staff.role)
+      name = session.staff.name
+    } else {
+      console.error('[validateSession] Orphaned session:', session.id, 'identity:', session.identity)
       return null
     }
 
     const business = await db.business.findUnique({
       where: { id: businessId },
-      select: { name: true, type: true, currency: true },
+      select: { name: true, type: true, currency: true, onboardingComplete: true },
     })
-    if (!business) {
-      console.error('[validateSession] Business not found for id:', businessId)
-      return null
-    }
+    if (!business?.onboardingComplete) return null
 
-    if (session.identity === 'business' && session.user) {
-      return {
-        token: session.token,
-        identity: 'business',
-        userId: session.user.id,
-        role: session.user.role,
-        name: session.user.name,
-        businessId: session.user.businessId,
-        businessName: business.name,
-        businessType: business.type,
-        currency: business.currency,
-        expiresAt: session.expiresAt.toISOString(),
-      }
+    return {
+      token: session.token,
+      identity,
+      ...(userId ? { userId } : {}),
+      ...(staffId ? { staffId } : {}),
+      role,
+      name,
+      businessId,
+      businessName: business.name,
+      businessType: business.type,
+      currency: business.currency,
+      expiresAt: session.expiresAt.toISOString(),
     }
-
-    if (session.identity === 'staff' && session.staff) {
-      return {
-        token: session.token,
-        identity: 'staff',
-        staffId: session.staff.id,
-        role: mapStaffRole(session.staff.role),
-        name: session.staff.name,
-        businessId: session.staff.businessId,
-        businessName: business.name,
-        businessType: business.type,
-        currency: business.currency,
-        expiresAt: session.expiresAt.toISOString(),
-      }
-    }
-
-    // Session exists but identity/user/staff data is inconsistent
-    console.error('[validateSession] Orphaned session:', session.id, 'identity:', session.identity)
-    return null
   } catch (error) {
-    // Only swallow known-safe errors (expired/missing tokens).
-    // Re-throw unexpected errors so callers can handle them properly.
     if (error instanceof Error && (error.message.includes('record not found') || error.message.includes('Unique constraint'))) {
       return null
     }
-    // Unexpected error — log with full context and re-throw
     console.error('[validateSession] Unexpected error validating token:', error)
     throw error
   }

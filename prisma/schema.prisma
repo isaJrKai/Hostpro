@@ -38,6 +38,8 @@ model Business {
   locations           Location[]
   settings            SystemSetting[]
   users               User[]
+  sessions            Session[]
+  memberships         BusinessMembership[]
   staffMembers        Staff[]
 
   // Relations — Menu & Orders
@@ -130,6 +132,22 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
+  businessMemberships BusinessMembership[]
+}
+
+model BusinessMembership {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  role       String   @default("OWNER")
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, businessId])
+  @@index([businessId, role])
 }
 
 model Session {
@@ -139,9 +157,13 @@ model Session {
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   staffId   String?
   staff     Staff?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   identity  String   // "business" or "staff"
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([businessId])
 }
 
 model Staff {
@@ -156,7 +178,7 @@ model Staff {
   hireDate       DateTime    @default(now())
   hourlyRate     Decimal?    @db.Decimal(10, 2)
   pinHash        String?
-  staffCode      String?     @unique
+  staffCode      String?
   businessId     String
   business       Business    @relation(fields: [businessId], references: [id])
   createdAt      DateTime    @default(now())
@@ -164,6 +186,8 @@ model Staff {
   sessions       Session[]
   receivedKudos  StaffKudos[]
   kudos          Kudos[]
+
+  @@unique([businessId, staffCode])
 }
 
 // =====================================================================
@@ -236,7 +260,7 @@ model TableReservation {
 
 model Order {
   id              String       @id @default(cuid())
-  orderNumber     String       @unique
+  orderNumber     String
   businessId      String
   business        Business     @relation(fields: [businessId], references: [id])
   tableId         String?
@@ -256,6 +280,8 @@ model Order {
   totalAmount     Decimal     @db.Decimal(10, 2) @default(0)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+
+  @@unique([businessId, orderNumber])
 }
 
 model OrderItem {
@@ -278,7 +304,7 @@ model OrderItem {
 
 model Bill {
   id            String     @id @default(cuid())
-  billNumber    String     @unique
+  billNumber    String     
   type          String     @default("RESTAURANT") // RESTAURANT, BAR, HOTEL, MINIBAR
   guestName     String
   businessId    String
@@ -293,6 +319,8 @@ model Bill {
   paymentStatus String     @default("UNPAID") // UNPAID, PARTIAL, PAID
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  @@unique([businessId, billNumber])
 }
 
 model BillItem {
@@ -327,7 +355,7 @@ model RoomType {
 
 model Room {
   id           String             @id @default(cuid())
-  number       String             @unique
+  number       String
   floor        Int                @default(1)
   typeId       String
   type         RoomType           @relation(fields: [typeId], references: [id])
@@ -338,6 +366,8 @@ model Room {
   housekeeping HousekeepingTask[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
+
+  @@unique([businessId, number])
 }
 
 model RoomReservation {
