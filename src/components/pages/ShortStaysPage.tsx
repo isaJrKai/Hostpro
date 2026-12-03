@@ -637,7 +637,7 @@ export default function ShortStaysPage() {
                     </CardHeader>
                     <CardContent className="space-y-3 px-4 pb-4">
                       {feedsQuery.isLoading ? <div className="h-20 animate-pulse rounded-xl bg-stone-100" /> :
-                        feeds.length === 0 ? <div className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center"><Link2 className="mx-auto h-6 w-6 text-stone-400" /><p className="mt-2 text-sm font-medium text-stone-800">No channels connected yet</p><p className="mt-1 text-xs text-stone-500">Add an Airbnb or other iCal feed to start syncing availability.</p><Button variant="outline" size="sm" className="mt-3 rounded-lg" onClick={() => setFeedDialog(true)}>Connect a channel</Button></div> :
+                        feeds.length === 0 ? <div className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center"><Link2 className="mx-auto h-6 w-6 text-stone-400" /><p className="mt-2 text-sm font-medium text-stone-800">No channels connected yet</p><p className="mt-1 text-xs text-stone-500">Add an Airbnb or other iCal feed to start syncing availability.</p>{canManage && <Button variant="outline" size="sm" className="mt-3 rounded-lg" onClick={() => setFeedDialog(true)}>Connect a channel</Button>}</div> :
                         feeds.map((feed) => (
                           <div key={feed.id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
@@ -691,8 +691,11 @@ export default function ShortStaysPage() {
                               <p className="truncate text-sm font-medium text-stone-800">{token.label}</p>
                               <p className="mt-1 text-xs text-stone-500">{token.revokedAt ? 'Revoked' : token.lastUsedAt ? 'Last used ' + new Date(token.lastUsedAt).toLocaleDateString() : 'Created ' + new Date(token.createdAt).toLocaleDateString()}</p>
                             </div>
-                            {token.revokedAt ? <Badge variant="outline" className="border-stone-200 text-stone-500">Revoked</Badge> :
-                              {canManage && <Button size="sm" variant="ghost" className="rounded-lg text-rose-700" disabled={revokeToken.isPending} onClick={() => { if (window.confirm('Revoke this calendar URL? Any channel using it will stop receiving updates.')) revokeToken.mutate(token.id) }}>Revoke</Button>}}
+                            {token.revokedAt
+                              ? <Badge variant="outline" className="border-stone-200 text-stone-500">Revoked</Badge>
+                              : canManage
+                                ? <Button size="sm" variant="ghost" className="rounded-lg text-rose-700" disabled={revokeToken.isPending} onClick={() => { if (window.confirm('Revoke this calendar URL? Any channel using it will stop receiving updates.')) revokeToken.mutate(token.id) }}>Revoke</Button>
+                                : null}
                           </div>
                         ))}
                     </CardContent>
