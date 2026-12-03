@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 function authorized(request: NextRequest): boolean {
   const expected = process.env.CRON_SECRET;
-  const received = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') ?? '';
+  const received = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   if (!expected || !received) return false;
   const left = Buffer.from(expected);
   const right = Buffer.from(received);
