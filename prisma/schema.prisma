@@ -97,8 +97,8 @@ model Outlet {
   name       String
   type       String
   isActive   Boolean  @default(true)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model SystemSetting {
@@ -107,8 +107,8 @@ model SystemSetting {
   business   Business @relation(fields: [businessId], references: [id])
   key        String
   value      String
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([businessId, key])
 }
@@ -237,6 +237,9 @@ model TableReservation {
 model Order {
   id              String       @id @default(cuid())
   orderNumber     String       @unique
+  // Random token that lets a customer track exactly one order without
+  // being able to enumerate other customers' orders.
+  trackingToken   String?      @unique
   businessId      String
   business        Business     @relation(fields: [businessId], references: [id])
   tableId         String?
@@ -355,8 +358,8 @@ model RoomReservation {
   totalAmount Decimal   @db.Decimal(10, 2) @default(0)
   businessId  String
   business    Business  @relation(fields: [businessId], references: [id])
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model HousekeepingTask {
@@ -656,8 +659,8 @@ model LoyaltyRule {
   rewardItemName  String
   rewardItemDesc  String?
   isActive        Boolean          @default(true)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
   customerLoyalty CustomerLoyalty[]
 }
 

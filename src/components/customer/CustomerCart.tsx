@@ -90,6 +90,7 @@ export function CustomerCart() {
     onSuccess: (order) => {
       setCurrentOrder({
         id: order.id,
+        trackingToken: order.trackingToken,
         orderNumber: order.orderNumber,
         status: order.status,
         items: order.items.map((i: { menuItem: { name: string; price: number }; quantity: number }) => ({

@@ -19,18 +19,20 @@ import {
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 
-interface ApiOrderItem {
-  menuItem: { name: string; price: number }
+interface ApiTrackItem {
+  name: string
   quantity: number
+  price: number
 }
 
-interface ApiOrder {
-  id: string
+// Response of GET /api/orders/track?token=... — this order only.
+interface ApiTrackResponse {
   orderNumber: string
   status: string
+  type: string
   totalAmount: number
   createdAt: string
-  items: ApiOrderItem[]
+  items: ApiTrackItem[]
 }
 
 const STATUS_CONFIG: Record<string, {
@@ -96,35 +98,36 @@ export function CustomerTracking() {
   const { format } = useCurrency()
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const { data: latestOrder, isLoading } = useQuery<ApiOrder[]>({
-    queryKey: ['customer-latest-order', venue?.id],
+  // Poll only OUR order via its unguessable tracking token. This replaces
+  // the old behaviour of polling the venue's last 5 orders (which could
+  // stop finding our order once newer orders arrived, and exposed other
+  // customers' order data to the browser).
+  const { data: tracked, isLoading } = useQuery<ApiTrackResponse>({
+    queryKey: ['customer-track-order', currentOrder?.trackingToken],
     queryFn: () =>
-      fetch(`/api/orders?limit=5&businessId=${venue!.id}`).then((r) => {
+      fetch(`/api/orders/track?token=${encodeURIComponent(currentOrder!.trackingToken)}`).then((r) => {
         if (!r.ok) throw new Error('Failed to fetch order')
         return r.json()
       }),
     refetchInterval: 5000,
-    enabled: !!currentOrder && !!venue?.id,
+    enabled: !!currentOrder?.trackingToken,
   })
 
   useEffect(() => {
-    if (!latestOrder || !currentOrder) return
-    const match = latestOrder.find((o) => o.id === currentOrder.id)
-    if (match && match.status !== currentOrder.status) {
-      setCurrentOrder({
-        id: match.id,
-        orderNumber: match.orderNumber,
-        status: match.status,
-        items: match.items.map((i) => ({
-          name: i.menuItem.name,
-          quantity: i.quantity,
-          price: i.menuItem.price,
-        })),
-        totalAmount: match.totalAmount,
-        createdAt: match.createdAt,
-      })
-    }
-  }, [latestOrder, currentOrder, setCurrentOrder])
+    if (!tracked || !currentOrder) return
+    setCurrentOrder({
+      ...currentOrder,
+      orderNumber: tracked.orderNumber,
+      status: tracked.status,
+      items: tracked.items.map((i) => ({
+        name: i.name,
+        quantity: i.quantity,
+        price: i.price,
+      })),
+      totalAmount: tracked.totalAmount,
+      createdAt: tracked.createdAt,
+    })
+  }, [tracked, currentOrder, setCurrentOrder])
 
   if (!venue || !currentOrder) return null
 

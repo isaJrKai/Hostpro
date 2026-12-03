@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { format } from 'date-fns';
+import { randomUUID } from 'node:crypto';
 import { requireAuth, resolveBusinessId } from '@/lib/api-auth';
 
 // Order types actually used by this app's clients today.
@@ -160,6 +161,9 @@ export async function POST(request: NextRequest) {
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
+          // Unguessable token: the customer can track this one order
+          // with it, but cannot use it to see anyone else's order.
+          trackingToken: randomUUID(),
           tableId: tableId ?? null,
           type,
           staffNote: staffNote ?? null,

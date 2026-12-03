@@ -25,6 +25,8 @@ interface SelectedItem {
 
 interface CustomerOrder {
   id: string
+  // Unguessable token used to poll this one order's status anonymously.
+  trackingToken: string
   orderNumber: string
   status: string
   items: { name: string; quantity: number; price: number }[]
