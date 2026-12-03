@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireAuth(request);
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'WAITER', 'BARTENDER', 'KITCHEN']);
     if (response) return response;
 
     const { id } = await params;
@@ -46,12 +47,17 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireAuth(request);
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'WAITER', 'BARTENDER', 'KITCHEN']);
     if (response) return response;
 
     const { id } = await params;
-    const body = await request.json();
-    const { tableId, type, staffNote } = body;
+    const parsed = z.object({
+      tableId: z.string().min(1).max(64).nullable().optional(),
+      type: z.enum(['DINE_IN', 'TAKEOUT', 'TAKEAWAY', 'BAR', 'ROOM_SERVICE', 'DELIVERY']).optional(),
+      staffNote: z.string().trim().max(500).nullable().optional(),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid order details', details: parsed.error.issues }, { status: 400 })
+    const { tableId, type, staffNote } = parsed.data
 
     const existingOrder = await db.order.findFirst({ where: { id, businessId: session.businessId } });
     if (!existingOrder) {
@@ -65,27 +71,24 @@ export async function PUT(
       }
     }
 
-    const order = await db.order.update({
-      where: { id },
+    const updated = await db.order.updateMany({
+      where: { id, businessId: session.businessId },
       data: {
         ...(tableId !== undefined && { tableId }),
-        ...(type && { type }),
+        ...(type !== undefined && { type }),
         ...(staffNote !== undefined && { staffNote }),
       },
-      include: {
-        table: {
-          select: { id: true, name: true, location: true },
-        },
-        items: {
-          include: {
-            menuItem: {
-              select: { id: true, name: true, price: true },
-            },
-          },
-        },
-      },
-    });
+    })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Order changed. Reload and try again.' }, { status: 409 })
 
+    const order = await db.order.findFirst({
+      where: { id, businessId: session.businessId },
+      include: {
+        table: { select: { id: true, name: true, location: true } },
+        items: { include: { menuItem: { select: { id: true, name: true, price: true } } } },
+      },
+    })
+    if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     return NextResponse.json(order);
   } catch (error) {
     console.error('Error updating order:', error);
@@ -101,27 +104,28 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireAuth(request);
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN']);
     if (response) return response;
 
-    const { id } = await params;
-    const existingOrder = await db.order.findFirst({ where: { id, businessId: session.businessId } });
-    if (!existingOrder) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    const { id } = await params
+    const deleted = await db.$transaction(async (tx) => {
+      const exists = await tx.order.findFirst({
+        where: { id, businessId: session.businessId, status: { not: 'COMPLETED' } },
+        select: { id: true },
+      })
+      if (!exists) return 0
+
+      await tx.orderItem.deleteMany({ where: { orderId: id } })
+      const result = await tx.order.deleteMany({
+        where: { id, businessId: session.businessId, status: { not: 'COMPLETED' } },
+      })
+      if (result.count !== 1) throw new Error('ORDER_DELETE_CONFLICT')
+      return result.count
+    })
+    if (deleted !== 1) {
+      return NextResponse.json({ error: 'Order not found or cannot be deleted after completion' }, { status: 409 })
     }
-
-    if (existingOrder.status === 'COMPLETED') {
-      return NextResponse.json(
-        { error: 'Cannot delete a completed order' },
-        { status: 400 }
-      );
-    }
-
-    // Delete order items (cascade should handle this, but be explicit)
-    await db.orderItem.deleteMany({ where: { orderId: id } });
-    await db.order.delete({ where: { id } });
-
-    return NextResponse.json({ message: 'Order deleted successfully' });
+    return NextResponse.json({ message: 'Order deleted successfully' })
   } catch (error) {
     console.error('Error deleting order:', error);
     return NextResponse.json(
