@@ -73,14 +73,19 @@ export async function PUT(
     })
     if (!existingOrder) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 
-    const order = await db.order.update({
-      where: { id },
+    const updated = await db.order.updateMany({
+      where: { id, businessId: session!.businessId },
       data: { status: parsed.data.status },
+    })
+    if (updated.count !== 1) return NextResponse.json({ error: 'Order changed. Reload and try again.' }, { status: 409 })
+    const order = await db.order.findFirst({
+      where: { id, businessId: session!.businessId },
       include: {
         table: { select: { id: true, name: true, location: true } },
         items: { include: { menuItem: { select: { id: true, name: true, price: true } } } },
       },
     })
+    if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     return NextResponse.json(order)
   } catch (error) {
     console.error('Error updating order status:', error)
