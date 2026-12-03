@@ -60,6 +60,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'locationId is required' }, { status: 400 })
     }
 
+    const location = await db.location.findFirst({
+      where: { id: locationId, businessId: session.businessId },
+      select: { id: true },
+    })
+    if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
+
     // Fetch all stock levels at this location for this business
     const stockLevels = await db.stockLevel.findMany({
       where: {
