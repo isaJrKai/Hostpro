@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'bun:test';
+import { decryptFeedUrl, encryptFeedUrl, hashCalendarExportToken, hashCalendarFeedUrl } from './secrets';
+
+const KEY = Buffer.from('hostpro-short-stay-test-key-32b').toString('base64');
+
+describe('calendar secret storage', () => {
+  it('encrypts and decrypts a bearer feed URL without storing the original value', () => {
+    const url = 'https://calendar.example.com/private/opaque-feed-token.ics';
+    const encrypted = encryptFeedUrl(url, KEY);
+    expect(encrypted).not.toContain(url);
+    expect(encrypted.startsWith('v1.')).toBe(true);
+    expect(decryptFeedUrl(encrypted, KEY)).toBe(url);
+  });
+
+  it('rejects tampering and wrong encryption keys', () => {
+    const encrypted = encryptFeedUrl('https://calendar.example.com/feed.ics', KEY);
+    const parts = encrypted.split('.');
+    parts[3] = Buffer.from('tampered').toString('base64url');
+    expect(() => decryptFeedUrl(parts.join('.'), KEY)).toThrow();
+    expect(() => decryptFeedUrl(encrypted, Buffer.from('another-test-key-32-bytes-long!').toString('base64'))).toThrow();
+  });
+
+  it('uses stable one-way hashes for deduplication and lookup', () => {
+    expect(hashCalendarFeedUrl('https://calendar.example.com/feed.ics'))
+      .toBe(hashCalendarFeedUrl('https://calendar.example.com/feed.ics'));
+    expect(hashCalendarExportToken('opaque-token')).not.toBe('opaque-token');
+  });
+
+  it('refuses incorrectly sized encryption keys', () => {
+    expect(() => encryptFeedUrl('https://calendar.example.com/feed.ics', Buffer.from('tiny').toString('base64'))).toThrow();
+  });
+});
