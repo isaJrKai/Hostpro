@@ -21,12 +21,21 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type')
     const from = searchParams.get('from')
     const to = searchParams.get('to')
-    const limit = parseInt(searchParams.get('limit') || '50', 10)
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '50', 10)
+    const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 50
 
     const where: Record<string, unknown> = { businessId: session.businessId }
 
-    if (locationId) where.locationId = locationId
-    if (itemId) where.itemId = itemId
+    if (locationId) {
+      const location = await db.location.findFirst({ where: { id: locationId, businessId: session.businessId }, select: { id: true } })
+      if (!location) return NextResponse.json({ error: 'Location not found' }, { status: 404 })
+      where.locationId = locationId
+    }
+    if (itemId) {
+      const item = await db.inventoryItem.findFirst({ where: { id: itemId, businessId: session.businessId }, select: { id: true } })
+      if (!item) return NextResponse.json({ error: 'Item not found' }, { status: 404 })
+      where.itemId = itemId
+    }
     if (type) {
       if (!VALID_TYPES.includes(type)) {
         return NextResponse.json({ error: 'Invalid type. Must be one of: ' + VALID_TYPES.join(', ') }, { status: 400 })
@@ -61,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     if (uniqueIds.length > 0) {
       const users = await db.user.findMany({
-        where: { id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds }, businessId: session.businessId },
         select: { id: true, name: true },
       })
       for (const u of users) nameMap.set(u.id, u.name)
@@ -78,7 +87,10 @@ export async function GET(request: NextRequest) {
       performedByName: m.performedBy ? (nameMap.get(m.performedBy) || m.performedBy) : null,
     }))
 
-    return NextResponse.json(enriched)
+    const safeMovements = session.role === 'KITCHEN'
+      ? enriched.map(({ supplier: _supplier, unitCost: _unitCost, ...movement }) => movement)
+      : enriched
+    return NextResponse.json(safeMovements)
   } catch (error) {
     console.error('Error fetching stock movements:', error)
     return NextResponse.json({ error: 'Failed to fetch stock movements' }, { status: 500 })
