@@ -129,21 +129,30 @@ export async function DELETE(
 
     const { id } = await params
     const deleted = await db.$transaction(async (tx) => {
+      const deletableOrder = {
+        id,
+        businessId: session.businessId,
+        status: { notIn: ['COMPLETED', 'CANCELLED'] },
+        OR: [
+          { bill: { is: null } },
+          { bill: { is: { paymentStatus: { not: 'PAID' } } } },
+        ],
+      }
       const exists = await tx.order.findFirst({
-        where: { id, businessId: session.businessId, status: { not: 'COMPLETED' } },
+        where: deletableOrder,
         select: { id: true },
       })
       if (!exists) return 0
 
       await tx.orderItem.deleteMany({ where: { orderId: id } })
-      const result = await tx.order.deleteMany({
-        where: { id, businessId: session.businessId, status: { not: 'COMPLETED' } },
-      })
+      const result = await tx.order.deleteMany({ where: deletableOrder })
       if (result.count !== 1) throw new Error('ORDER_DELETE_CONFLICT')
       return result.count
     })
     if (deleted !== 1) {
-      return NextResponse.json({ error: 'Order not found or cannot be deleted after completion' }, { status: 409 })
+      return NextResponse.json({
+        error: 'Order not found or cannot be deleted after completion, cancellation or payment',
+      }, { status: 409 })
     }
     return NextResponse.json({ message: 'Order deleted successfully' })
   } catch (error) {
