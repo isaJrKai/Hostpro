@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 async function authorized(request: NextRequest): Promise<boolean> {
-  const received = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') ?? '';
+  const received = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   if (!received) return false;
 
   // Keep existing secret-based callers working while enabling secretless,
