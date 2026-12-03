@@ -1,21 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { validateSession } from '@/lib/auth'
+import { clientSafeSession, resolveRequestSession, withSessionCookie } from '@/lib/session-cookie'
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-
-    if (!token) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
-    }
-
-    const session = await validateSession(token)
-
-    if (!session) {
+    const resolved = await resolveRequestSession(request)
+    if (!resolved) {
       return NextResponse.json({ error: 'Session expired or invalid' }, { status: 401 })
     }
 
-    return NextResponse.json({ session })
+    return withSessionCookie({ session: clientSafeSession(resolved.session) }, resolved.session)
   } catch (error) {
     console.error('Session validation error:', error)
     return NextResponse.json({ error: 'Session validation failed' }, { status: 500 })
