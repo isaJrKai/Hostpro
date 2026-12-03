@@ -14,7 +14,7 @@ export async function GET(
     }
 
     const ip = getClientIp(request)
-    if (!checkRateLimit(`venue-lookup-full:${ip}`, 30, 15 * 60 * 1000)) {
+    if (!(await checkRateLimit(`venue-lookup-full:${ip}`, 30, 15 * 60 * 1000))) {
       return NextResponse.json(
         { error: 'Too many venue lookups. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(15 * 60 * 1000)) } },
