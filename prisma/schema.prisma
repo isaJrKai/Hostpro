@@ -294,6 +294,7 @@ model Order {
   updatedAt       DateTime    @updatedAt
 
   @@unique([businessId, orderNumber])
+  @@unique([id, businessId])
 }
 
 model OrderItem {
@@ -708,6 +709,8 @@ model LoyaltyRule {
   updatedAt       DateTime         @updatedAt
   customerLoyalty CustomerLoyalty[]
   loyaltyStamps   LoyaltyStamp[]
+
+  @@unique([id, businessId])
 }
 
 model CustomerLoyalty {
@@ -724,18 +727,19 @@ model CustomerLoyalty {
   loyaltyStamps LoyaltyStamp[]
 
   @@unique([businessId, customerPhone, ruleId])
+  @@unique([id, businessId, ruleId])
 }
 
 model LoyaltyStamp {
   id                String          @id @default(cuid())
   businessId        String
-  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
   customerLoyaltyId String
-  customerLoyalty   CustomerLoyalty @relation(fields: [customerLoyaltyId], references: [id], onDelete: Cascade)
+  customerLoyalty   CustomerLoyalty @relation(fields: [customerLoyaltyId, businessId, ruleId], references: [id, businessId, ruleId], onDelete: Restrict)
   ruleId            String
-  rule              LoyaltyRule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  rule              LoyaltyRule     @relation(fields: [ruleId, businessId], references: [id, businessId], onDelete: Restrict)
   orderId           String
-  order             Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order             Order           @relation(fields: [orderId, businessId], references: [id, businessId], onDelete: Restrict)
   stampedBy         String
   createdAt         DateTime        @default(now())
 
