@@ -14,7 +14,7 @@ describe('calendar secret storage', () => {
 
   test('rejects tampering and wrong encryption keys', () => {
     const encrypted = encryptFeedUrl('https://calendar.example.com/feed.ics', KEY);
-    const parts = encrypted.spltest('.');
+    const parts = encrypted.split('.');
     parts[3] = Buffer.from('tampered').toString('base64url');
     expect(() => decryptFeedUrl(parts.join('.'), KEY)).toThrow();
     expect(() => decryptFeedUrl(encrypted, Buffer.from('abcdefghijklmnopqrstuvwxyzABCDEF').toString('base64'))).toThrow();
