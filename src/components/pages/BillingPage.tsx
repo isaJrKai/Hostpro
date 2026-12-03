@@ -11,6 +11,8 @@ import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CreditCard, Eye, Receipt } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/store/auth'
 import { toast } from 'sonner'
 import { useCurrency } from '@/lib/format'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -21,7 +23,8 @@ interface BillItem { id: string; description: string; quantity: number; unitPric
 interface Bill {
   id: string; billNumber: string; type: string; guestName: string
   subtotal: number; taxRate: number; taxAmount: number; discount: number; totalAmount: number
-  paymentMethod: string | null; paymentStatus: string
+  paymentMethod: string | null; paymentReference?: string | null; paidAt?: string | null; paidBy?: string | null; paymentStatus: string
+  sourceOrder?: { id: string; orderNumber: string; type: string } | null
   items: BillItem[]; createdAt: string; updatedAt: string
 }
 
@@ -34,6 +37,12 @@ export default function BillingPage() {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [payDialog, setPayDialog] = useState<Bill | null>(null)
   const [payMethod, setPayMethod] = useState('')
+  const [paymentReference, setPaymentReference] = useState('')
+  const [createDialog, setCreateDialog] = useState(false)
+  const [selectedOrderId, setSelectedOrderId] = useState('')
+  const [guestName, setGuestName] = useState('')
+  const [discount, setDiscount] = useState('0')
+  const { session } = useAuth()
   const [detailDialog, setDetailDialog] = useState<Bill | null>(null)
 
   const { data: bills = [], isLoading, isError } = useQuery<Bill[]>({
@@ -58,10 +67,25 @@ export default function BillingPage() {
   }, [isError])
 
   const payBill = useMutation({
-    mutationFn: ({ id, paymentMethod }: { id: string; paymentMethod: string }) =>
-      apiFetch(`/api/bills/${id}/pay`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentMethod }) }).then((r) => r.json()),
-    onSuccess: () => { toast.success('Payment recorded'); setPayDialog(null); setPayMethod(''); queryClient.invalidateQueries({ queryKey: ['bills'] }); queryClient.invalidateQueries({ queryKey: ['dashboard'] }) },
-    onError: (e: Error) => toast.error(e.message || 'Payment failed'),
+    mutationFn: async ({ id, paymentMethod, paymentReference }: { id: string; paymentMethod: string; paymentReference: string }) => {
+      const response = await apiFetch(`/api/bills/${id}/pay`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentMethod, paymentReference: paymentReference || undefined }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Payment failed')
+      return data
+    },
+    onSuccess: () => {
+      toast.success('Payment recorded')
+      setPayDialog(null)
+      setPayMethod('')
+      setPaymentReference('')
+      queryClient.invalidateQueries({ queryKey: ['bills'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+    onError: (error: Error) => toast.error(error.message || 'Payment failed'),
   })
 
   const createBill = useMutation({
@@ -171,7 +195,7 @@ export default function BillingPage() {
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDetailDialog(b)}><Eye className="h-3.5 w-3.5" /></Button>
-                        {b.paymentStatus === 'UNPAID' && <Button size="sm" variant="outline" onClick={() => { setPayDialog(b); setPayMethod('') }}><CreditCard className="h-3 w-3 mr-1" />Pay</Button>}
+                        {b.paymentStatus === 'UNPAID' && <Button size="sm" variant="outline" onClick={() => { setPayDialog(b); setPayMethod(''); setPaymentReference('') }}><CreditCard className="h-3 w-3 mr-1" />Pay</Button>}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -225,7 +249,7 @@ export default function BillingPage() {
           {payDialog && (
             <div className="space-y-4">
               <div className="text-center">
-                <p className="text-3xl font-bold text-amber-600">{format(payDialog.totalAmount)}</p>
+                <p className="text-3xl font-bold text-primary">{format(payDialog.totalAmount)}</p>
                 <p className="text-sm text-muted-foreground">{payDialog.guestName}</p>
               </div>
               <div><label className="text-sm font-medium">Payment Method</label>
@@ -234,7 +258,14 @@ export default function BillingPage() {
                   <SelectContent>{['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE'].map((m) => <SelectItem key={m} value={m}>{m.replace('_', ' ')}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <DialogFooter><Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button><Button onClick={() => payBill.mutate({ id: payDialog.id, paymentMethod: payMethod })} disabled={!payMethod || payBill.isPending}>Confirm Payment</Button></DialogFooter>
+              {payMethod && payMethod !== 'CASH' && (
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium" htmlFor="payment-reference">Payment reference</label>
+                  <Input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={100} placeholder="Receipt, transaction or room reference" />
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">This records a payment confirmed by your cashier. It does not verify settlement with a bank or mobile-money provider.</p>
+              <DialogFooter><Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button><Button onClick={() => payBill.mutate({ id: payDialog.id, paymentMethod: payMethod, paymentReference })} disabled={!payMethod || (payMethod !== 'CASH' && !paymentReference.trim()) || payBill.isPending}>Confirm Payment</Button></DialogFooter>
             </div>
           )}
         </DialogContent>
