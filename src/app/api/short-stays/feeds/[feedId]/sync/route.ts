@@ -3,6 +3,9 @@ import { requireRole } from '@/lib/api-auth';
 import { db } from '@/lib/db';
 import { syncShortStayCalendarFeed } from '@/lib/short-stay/sync';
 
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
 type Context = { params: Promise<{ feedId: string }> };
 
 export async function POST(request: NextRequest, context: Context) {
