@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       },
       select: { id: true, businessId: true },
       orderBy: { nextSyncAt: 'asc' },
-      take: 12,
+      take: 4,
     });
 
     let synced = 0, failed = 0, skipped = 0, imported = 0, conflicts = 0;
