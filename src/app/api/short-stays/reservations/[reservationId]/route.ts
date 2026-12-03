@@ -48,7 +48,7 @@ export async function PATCH(request: NextRequest, context: Context) {
         where: { id: current.id, businessId: session!.businessId },
         include: { property: { select: { id: true, name: true, timezone: true } } },
       });
-    }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 10_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 10_000 });
 
     if (!updated) return NextResponse.json({ error: 'This stay was changed by another team member. Refresh and try again.' }, { status: 409 });
     return NextResponse.json(updated);
