@@ -95,7 +95,7 @@ function formatCountdown(minutes: number): string {
 export default function CustomerDisplayPage() {
   const { data: settings } = useQuery<HotelSettings>({
     queryKey: ['settings'],
-    queryFn: () => fetch('/api/settings').then((r) => r.json()),
+    queryFn: () => apiFetch('/api/settings').then((r) => { if (!r.ok) throw new Error('Failed to load venue settings'); return r.json() }),
     refetchInterval: 30000,
   });
 

@@ -135,7 +135,7 @@ export default function SettingsPage() {
   // ---- fetch settings ------------------------------------------------------
   const { data: fetchedSettings, isLoading: isLoadingSettings, isError } = useQuery<AppSettings>({
     queryKey: ['settings'],
-    queryFn: () => fetch('/api/settings').then((r) => {
+    queryFn: () => apiFetch('/api/settings').then((r) => {
       if (!r.ok) throw new Error('Failed to fetch settings')
       return r.json()
     }),
