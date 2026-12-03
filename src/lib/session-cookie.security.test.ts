@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server'
 import { describe, expect, test } from 'bun:test'
 import {
   SESSION_COOKIE_NAME,
