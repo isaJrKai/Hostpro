@@ -69,15 +69,26 @@ export async function PUT(
 
     const existingOrder = await db.order.findFirst({
       where: { id, businessId: session!.businessId },
-      select: { id: true },
+      select: { id: true, status: true },
     })
     if (!existingOrder) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 
+    const terminalStatuses = ['COMPLETED', 'CANCELLED']
+    if (terminalStatuses.includes(existingOrder.status) && parsed.data.status !== existingOrder.status) {
+      return NextResponse.json({ error: 'Completed or cancelled orders cannot be reopened or reclassified' }, { status: 409 })
+    }
+
     const updated = await db.order.updateMany({
-      where: { id, businessId: session!.businessId },
+      where: {
+        id,
+        businessId: session!.businessId,
+        ...(terminalStatuses.includes(parsed.data.status) ? {} : { status: { notIn: terminalStatuses } }),
+      },
       data: { status: parsed.data.status },
     })
-    if (updated.count !== 1) return NextResponse.json({ error: 'Order changed. Reload and try again.' }, { status: 409 })
+    if (updated.count !== 1) {
+      return NextResponse.json({ error: 'Order is complete or changed. Reload and try again.' }, { status: 409 })
+    }
     const order = await db.order.findFirst({
       where: { id, businessId: session!.businessId },
       include: {
