@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod/v4';
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireAuth(request);
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST']);
   if (response) return response;
 
   try {
@@ -31,15 +32,18 @@ export async function POST(request: NextRequest) {
   if (response) return response;
 
   try {
-    const body = await request.json();
-    const { tableId, guestName, guestPhone, date, time, partySize, notes } = body;
-
-    if (!tableId || !guestName || !date || !time) {
-      return NextResponse.json(
-        { error: 'Table ID, guest name, date, and time are required' },
-        { status: 400 }
-      );
-    }
+    const parsed = z.object({
+      tableId: z.string().min(1).max(64),
+      guestName: z.string().trim().min(2).max(120),
+      guestPhone: z.string().trim().max(30).nullable().optional(),
+      date: z.string().min(1).max(40),
+      time: z.string().trim().min(1).max(20),
+      partySize: z.number().int().min(1).max(40).default(2),
+      notes: z.string().max(1000).nullable().optional(),
+    }).strict().safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'Invalid table reservation', details: parsed.error.issues }, { status: 400 })
+    const { tableId, guestName, guestPhone, date, time, partySize, notes } = parsed.data
+    if (Number.isNaN(new Date(date).getTime())) return NextResponse.json({ error: 'Reservation date is invalid' }, { status: 400 })
 
     // Verify table exists and belongs to the same business
     const table = await db.diningTable.findFirst({
