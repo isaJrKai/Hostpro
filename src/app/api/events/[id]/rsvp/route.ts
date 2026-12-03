@@ -59,6 +59,9 @@ export async function GET(
   try {
     const ctx = await resolveBusinessContext(request)
     if (ctx.response) return ctx.response
+    if (!ctx.session || !['OWNER', 'MANAGER', 'ADMIN'].includes(ctx.session.role)) {
+      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+    }
 
     const { id } = await params
     const event = await db.event.findFirst({
