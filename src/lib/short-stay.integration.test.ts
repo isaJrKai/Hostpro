@@ -7,7 +7,7 @@ import { GET as listProperties, POST as createProperty } from '../app/api/short-
 import { POST as createReservation } from '../app/api/short-stays/reservations/route';
 import { PATCH as updateReservation } from '../app/api/short-stays/reservations/[reservationId]/route';
 
-const databaseTest = process.env.DATABASE_URL ? test : test.skip;
+const databaseTest = process.env.RUN_DATABASE_INTEGRATION_TESTS === '1' ? test : test.skip;
 
 function apiRequest(url: string, token: string, method: string, body?: unknown): NextRequest {
   return new NextRequest(url, {
