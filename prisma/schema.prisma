@@ -720,6 +720,7 @@ model CustomerLoyalty {
   rule         LoyaltyRule @relation(fields: [ruleId], references: [id])
   businessId   String
   business     Business    @relation(fields: [businessId], references: [id])
+  // Existing totals remain as legacy balances; every new stamp creates an order-backed LoyaltyStamp row.
   stampsCount  Int         @default(0)
   redeemed     Boolean     @default(false)
   createdAt    DateTime    @default(now())
