@@ -12,6 +12,8 @@ declare module 'bun:test' {
     toBe(expected: unknown): void
     toHaveLength(expected: number): void
     not: {
+      toBe(expected: unknown): void
+      toHaveLength(expected: number): void
       toContain(expected: unknown): void
     }
   }
