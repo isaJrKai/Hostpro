@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
         },
         include: { property: { select: { id: true, name: true, timezone: true } } },
       });
-    }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 15_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 15_000 });
 
     if (!reservation) {
       return NextResponse.json({ error: 'Those dates are unavailable. Check the property calendar before confirming.' }, { status: 409 });
