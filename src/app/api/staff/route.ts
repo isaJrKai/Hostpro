@@ -57,6 +57,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid staff details', details: parsed.error.issues }, { status: 400 })
     }
     const { name, email, phone, role, department, status, hireDate, hourlyRate, pin } = parsed.data
+    if (role === 'MANAGER' && session.role !== 'OWNER') {
+      return NextResponse.json({ error: 'Only the venue owner can create manager-level staff accounts' }, { status: 403 })
+    }
     if (hireDate && Number.isNaN(new Date(hireDate).getTime())) {
       return NextResponse.json({ error: 'Hire date is invalid' }, { status: 400 })
     }
