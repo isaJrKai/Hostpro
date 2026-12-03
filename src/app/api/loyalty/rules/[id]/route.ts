@@ -53,10 +53,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     const { id } = await params
     const deleted = await db.$transaction(async (tx) => {
-      const stampHistory = await tx.loyaltyStamp.count({
-        where: { ruleId: id, businessId: session.businessId },
-      })
-      if (stampHistory > 0) return { count: 0, hasHistory: true }
+      const [stampHistory, issuedCards] = await Promise.all([
+        tx.loyaltyStamp.count({ where: { ruleId: id, businessId: session.businessId } }),
+        tx.customerLoyalty.count({
+          where: { ruleId: id, businessId: session.businessId, stampsCount: { gt: 0 } },
+        }),
+      ])
+      if (stampHistory > 0 || issuedCards > 0) return { count: 0, hasHistory: true }
 
       await tx.customerLoyalty.deleteMany({ where: { ruleId: id, businessId: session.businessId } })
       const result = await tx.loyaltyRule.deleteMany({ where: { id, businessId: session.businessId } })
