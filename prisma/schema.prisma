@@ -52,6 +52,7 @@ model Business {
 
   // Relations — Hotel
   roomTypes           RoomType[]
+  shortStayProperties ShortStayProperty[]
   rooms               Room[]
   roomReservations    RoomReservation[]
   housekeepingTasks   HousekeepingTask[]
@@ -748,3 +749,116 @@ model LoyaltyStamp {
   @@index([businessId, customerLoyaltyId, createdAt])
   @@index([ruleId])
 }
+
+// =====================================================================
+// SHORT-STAY MODULE — Independently managed homes, external calendars
+// =====================================================================
+
+model ShortStayProperty {
+  id               String                    @id @default(cuid())
+  businessId       String
+  business         Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name             String
+  description      String?
+  address          String?
+  timezone         String                    @default("UTC")
+  maxGuests        Int                       @default(2)
+  baseNightlyRate  Decimal                   @db.Decimal(12, 2) @default(0)
+  cleaningFee      Decimal                   @db.Decimal(12, 2) @default(0)
+  amenities        String                    @default("[]")
+  isActive         Boolean                   @default(true)
+  calendarFeeds    ShortStayCalendarFeed[]
+  reservations     ShortStayReservation[]
+  exportTokens     ShortStayExportToken[]
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  @@unique([id, businessId])
+  @@unique([businessId, name])
+  @@index([businessId, isActive])
+}
+
+model ShortStayCalendarFeed {
+  id                    String                    @id @default(cuid())
+  businessId            String
+  propertyId            String
+  property              ShortStayProperty         @relation(fields: [propertyId, businessId], references: [id, businessId], onDelete: Cascade)
+  platform              String                    @default("OTHER")
+  label                 String
+  urlCiphertext         String
+  urlHash               String
+  bufferBeforeDays      Int                       @default(0)
+  bufferAfterDays       Int                       @default(0)
+  syncIntervalMinutes   Int                       @default(15)
+  isActive              Boolean                   @default(true)
+  lastStatus            String                    @default("NEVER_SYNCED")
+  lastError             String?
+  lastAttemptAt         DateTime?
+  lastSyncedAt          DateTime?
+  nextSyncAt            DateTime                  @default(now())
+  syncLeaseUntil        DateTime?
+  events                ShortStayCalendarEvent[]
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  @@unique([id, businessId, propertyId])
+  @@unique([propertyId, urlHash])
+  @@index([businessId, isActive, nextSyncAt])
+  @@index([propertyId, isActive])
+}
+
+model ShortStayCalendarEvent {
+  id          String                 @id @default(cuid())
+  feedId      String
+  businessId  String
+  propertyId  String
+  feed        ShortStayCalendarFeed  @relation(fields: [feedId, businessId, propertyId], references: [id, businessId, propertyId], onDelete: Cascade)
+  externalUid String
+  startDate   DateTime               @db.Date
+  endDate     DateTime               @db.Date
+  isConflict  Boolean                @default(false)
+  createdAt   DateTime               @default(now())
+
+  @@unique([feedId, externalUid])
+  @@index([businessId, propertyId, startDate, endDate])
+}
+
+model ShortStayReservation {
+  id             String           @id @default(cuid())
+  businessId     String
+  propertyId     String
+  property       ShortStayProperty @relation(fields: [propertyId, businessId], references: [id, businessId], onDelete: Cascade)
+  guestName      String
+  guestEmail     String?
+  guestPhone     String?
+  checkIn        DateTime         @db.Date
+  checkOut       DateTime         @db.Date
+  adults         Int              @default(1)
+  children       Int              @default(0)
+  status         String           @default("CONFIRMED")
+  source         String           @default("HOSTPRO")
+  notes          String?
+  nightlyRate    Decimal          @db.Decimal(12, 2)
+  cleaningFee    Decimal          @db.Decimal(12, 2) @default(0)
+  totalAmount    Decimal          @db.Decimal(12, 2)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([id, businessId, propertyId])
+  @@index([businessId, propertyId, checkIn, checkOut, status])
+}
+
+model ShortStayExportToken {
+  id          String           @id @default(cuid())
+  businessId  String
+  propertyId  String
+  property    ShortStayProperty @relation(fields: [propertyId, businessId], references: [id, businessId], onDelete: Cascade)
+  tokenHash   String           @unique
+  label       String           @default("External calendar")
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([businessId, propertyId, revokedAt])
+}
+
