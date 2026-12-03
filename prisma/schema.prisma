@@ -76,6 +76,7 @@ model Business {
   // Relations — Loyalty
   loyaltyRules        LoyaltyRule[]
   customerLoyalty     CustomerLoyalty[]
+  loyaltyStamps       LoyaltyStamp[]
 }
 
 model Location {
@@ -287,6 +288,7 @@ model Order {
   riderPhone      String?      // Rider contact
   items           OrderItem[]
   bill            Bill?
+  loyaltyStamps   LoyaltyStamp[]
   totalAmount     Decimal     @db.Decimal(10, 2) @default(0)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
@@ -705,6 +707,7 @@ model LoyaltyRule {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   customerLoyalty CustomerLoyalty[]
+  loyaltyStamps   LoyaltyStamp[]
 }
 
 model CustomerLoyalty {
@@ -718,6 +721,25 @@ model CustomerLoyalty {
   redeemed     Boolean     @default(false)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  loyaltyStamps LoyaltyStamp[]
 
   @@unique([businessId, customerPhone, ruleId])
+}
+
+model LoyaltyStamp {
+  id                String          @id @default(cuid())
+  businessId        String
+  business          Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerLoyaltyId String
+  customerLoyalty   CustomerLoyalty @relation(fields: [customerLoyaltyId], references: [id], onDelete: Cascade)
+  ruleId            String
+  rule              LoyaltyRule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  orderId           String
+  order             Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  stampedBy         String
+  createdAt         DateTime        @default(now())
+
+  @@unique([businessId, orderId, ruleId])
+  @@index([businessId, customerLoyaltyId, createdAt])
+  @@index([ruleId])
 }
