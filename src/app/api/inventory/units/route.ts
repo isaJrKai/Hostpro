@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     const where: Record<string, unknown> = { businessId: session.businessId }
     if (type) {
-      if (!VALID_TYPES.includes(type)) {
+      if (!VALID_TYPES.includes(type as typeof VALID_TYPES[number])) {
         return NextResponse.json({ error: 'Invalid type. Must be one of: ' + VALID_TYPES.join(', ') }, { status: 400 })
       }
       where.type = type
