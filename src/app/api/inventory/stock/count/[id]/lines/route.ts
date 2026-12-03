@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { z } from 'zod/v4'
 import { requireRole } from '@/lib/api-auth'
 
 export async function PUT(
@@ -30,40 +31,60 @@ export async function PUT(
     const body = await request.json()
     const { lines } = body
 
-    if (!lines || !Array.isArray(lines)) {
-      return NextResponse.json({ error: 'lines array is required' }, { status: 400 })
+    const parsedLines = z.array(z.object({
+      id: z.string().min(1).max(128),
+      countedQty: z.number().finite().min(0),
+    }).strict()).max(500).safeParse(lines)
+    if (!parsedLines.success) {
+      return NextResponse.json({ error: 'Each count line needs a valid ID and a non-negative counted quantity' }, { status: 400 })
     }
 
-    // Fetch existing lines to get systemQty for variance calculation
+    const submittedIds = parsedLines.data.map((line) => line.id)
+    if (new Set(submittedIds).size !== submittedIds.length) {
+      return NextResponse.json({ error: 'A count line may only be submitted once' }, { status: 400 })
+    }
+
+    // Only line IDs belonging to this venue-scoped count may be modified.
     const existingLines = await db.stockCountLine.findMany({
       where: { countId: id },
       select: { id: true, systemQty: true },
     })
+    const systemQtyMap = new Map(existingLines.map((line) => [line.id, line.systemQty]))
+    if (parsedLines.data.some((line) => !systemQtyMap.has(line.id))) {
+      return NextResponse.json({ error: 'One or more count lines do not belong to this stock count' }, { status: 404 })
+    }
 
-    const systemQtyMap = new Map(existingLines.map((l) => [l.id, l.systemQty]))
-
-    const updatedLines = await db.$transaction(
-      lines.map((line: { id: string; countedQty: number }) => {
-        const countedQty = Number(line.countedQty)
-        const systemQty = systemQtyMap.get(line.id) ?? 0
-
-        return db.stockCountLine.update({
-          where: { id: line.id },
+    const updatedLines = await db.$transaction(async (tx) => {
+      for (const line of parsedLines.data) {
+        const systemQty = systemQtyMap.get(line.id)!
+        const updated = await tx.stockCountLine.updateMany({
+          where: { id: line.id, countId: id },
           data: {
-            countedQty,
-            variance: countedQty - systemQty,
-          },
-          include: {
-            item: {
-              select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } },
-            },
+            countedQty: line.countedQty,
+            variance: line.countedQty - systemQty,
           },
         })
+        if (updated.count !== 1) {
+          throw new Error('STOCK_COUNT_LINE_SCOPE_CHANGED')
+        }
+      }
+
+      return tx.stockCountLine.findMany({
+        where: { countId: id, id: { in: submittedIds } },
+        include: {
+          item: {
+            select: { id: true, name: true, sku: true, unit: { select: { id: true, name: true, abbreviation: true } } },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
       })
-    )
+    })
 
     return NextResponse.json(updatedLines)
   } catch (error) {
+    if (error instanceof Error && error.message === 'STOCK_COUNT_LINE_SCOPE_CHANGED') {
+      return NextResponse.json({ error: 'A count line changed while saving. Reload the count and try again.' }, { status: 409 })
+    }
     return NextResponse.json({ error: 'Failed to update count lines' }, { status: 500 })
   }
 }
