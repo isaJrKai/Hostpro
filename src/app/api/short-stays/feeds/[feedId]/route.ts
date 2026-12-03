@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest, context: Context) {
         await tx.shortStayCalendarEvent.deleteMany({ where: { feedId, businessId: session!.businessId } });
       }
       return result.count;
-    }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 10_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 10_000 });
     if (!updated) return NextResponse.json({ error: 'Calendar feed not found.' }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch {
