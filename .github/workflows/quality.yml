@@ -52,7 +52,7 @@ jobs:
         run: bunx prisma generate
 
       - name: Apply schema to disposable CI database
-        run: bunx prisma db push --skip-generate
+        run: bunx prisma migrate deploy
 
       - name: Security and rate-limit tests
         run: bun run test
