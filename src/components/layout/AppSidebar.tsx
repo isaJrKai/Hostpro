@@ -102,7 +102,7 @@ export function AppSidebar() {
     <>
       <SidebarHeader className="border-b border-border px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Wine className="h-5 w-5" />
           </div>
           {state !== 'collapsed' && (
@@ -151,7 +151,7 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         isActive={isActive}
                         onClick={() => setCurrentPage(item.page as Page)}
-                        className={isActive ? 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 hover:text-amber-600' : ''}
+                        className={isActive ? 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent' : ''}
                       >
                         <Icon className="h-4 w-4" />
                         <span>{item.label}</span>
