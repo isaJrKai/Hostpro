@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth, resolveVenueContext } from '@/lib/api-auth'
+import { requireRole, resolveVenueContext } from '@/lib/api-auth'
 import { z } from 'zod/v4'
 
 export async function GET(request: NextRequest) {
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireAuth(request)
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
   if (response) return response
 
   try {
