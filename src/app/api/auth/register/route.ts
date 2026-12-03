@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { hashPassword, createBusinessSession } from '@/lib/auth'
 import { z } from 'zod/v4'
 import { OUTLET_MAP, NAVIGATION_MAP, type BusinessTypeId } from '@/lib/business-types'
+import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 
 function generateVenueCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -29,6 +30,13 @@ const registerSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request)
+    if (!(await checkRateLimit(`business-register:${clientIp}`, 5, 60 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: 'Too many registration attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(60 * 60 * 1000)) } },
+      )
+    }
     const body = await request.json()
     const parsed = registerSchema.safeParse(body)
 
