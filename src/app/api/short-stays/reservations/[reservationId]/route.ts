@@ -33,7 +33,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 
     const updated = await db.$transaction(async (tx) => {
       const lockKey = current.businessId + ':' + current.propertyId;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) AS lock_result`;
 
       const result = await tx.shortStayReservation.updateMany({
         where: {
