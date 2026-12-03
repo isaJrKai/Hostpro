@@ -50,13 +50,19 @@ implemented, the fetch layer must:
 - Do not copy passport OCR or sensitive document collection as part of this
   calendar foundation.
 
+## Current implementation boundaries
+
+- Hotel room reservations and short-stay property reservations remain separate.
+- HostPro records only direct guest details it receives through its own reservation API; imported iCal entries remain generic blocked dates.
+- Database migrations add PostgreSQL overlap triggers, while API writes and calendar replacement use matching transaction-scoped advisory locks.
+- The cron endpoint is implemented, but a scheduler and deployment secrets still need to be configured in Vercel.
+- A product-facing property/calendar UI has not yet been wired into the dashboard navigation.
+
 ## Next implementation slice
 
-1. Add business-owned property/listing and calendar-feed models using
-   PostgreSQL-safe migration steps.
-2. Implement an SSRF-hardened fetch service and sync reconciliation transaction.
-3. Add per-business export tokens that expose blocked dates only, never guest
-   names or reservation notes.
-4. Add authenticated owner/manager UI and a bounded scheduled sync worker.
-5. Test tenant isolation, stale feeds, malformed feeds, duplicate UIDs,
-   concurrent bookings, and rollback behavior.
+1. Add the short-stay management UI to HostPro navigation and property calendar.
+2. Configure Vercel encryption and cron secrets plus a trusted scheduler.
+3. Add integration tests against PostgreSQL for tenant isolation, advisory locks,
+   trigger behavior, stale feeds, and rollback under failures.
+4. Pursue official channel APIs only if partner credentials and product needs
+   justify the additional integration surface.
