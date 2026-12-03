@@ -17,10 +17,10 @@ type GitHubSigningKey = JsonWebKey & {
 
 let cachedKeys: { keys: GitHubSigningKey[]; expiresAt: number } | null = null;
 
-async function getGitHubSigningKeys(now: number): Promise<GitHubSigningKey[]> {
+async function getGitHubSigningKeys(now: number, fetcher: typeof fetch): Promise<GitHubSigningKey[]> {
   if (cachedKeys && cachedKeys.expiresAt > now) return cachedKeys.keys;
 
-  const response = await fetch(GITHUB_JWKS_URL, {
+  const response = await fetcher(GITHUB_JWKS_URL, {
     headers: { accept: 'application/json' },
     cache: 'no-store',
     signal: AbortSignal.timeout(5_000),
@@ -48,7 +48,7 @@ function decodeJsonSegment<T>(segment: string): T {
  * the protected main ref, and this exact scheduled workflow. This avoids
  * storing a second copy of a cron credential in GitHub Actions secrets.
  */
-export async function verifyGitHubActionsOidcToken(token: string, now = Date.now()): Promise<boolean> {
+export async function verifyGitHubActionsOidcToken(token: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     if (!token || token.length > 20_000) return false;
     const parts = token.split('.');
@@ -90,7 +90,7 @@ export async function verifyGitHubActionsOidcToken(token: string, now = Date.now
       (typeof claims.iat === 'number' && claims.iat > nowSeconds + 30)
     ) return false;
 
-    const key = (await getGitHubSigningKeys(now)).find((candidate) => candidate.kid === header.kid);
+    const key = (await getGitHubSigningKeys(now, fetcher)).find((candidate) => candidate.kid === header.kid);
     if (!key || key.use && key.use !== 'sig') return false;
 
     const publicKey = createPublicKey({ key, format: 'jwk' });
