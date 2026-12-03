@@ -114,7 +114,7 @@ export async function syncShortStayCalendarFeed(feedId: string, businessId: stri
       });
       if (updated.count !== 1) throw new Error('Calendar sync lease expired before commit.');
       return { imported: rows.length, conflicts };
-    }, { isolationLevel: 'Serializable', maxWait: 5_000, timeout: 20_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 5_000, timeout: 20_000 });
 
     return { ok: true, ...result };
   } catch {
