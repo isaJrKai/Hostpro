@@ -3,6 +3,20 @@ import { validateSession, type SessionData } from '@/lib/auth'
 
 export const SESSION_COOKIE_NAME = 'hostpro_session'
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** Cookie-authenticated writes must originate from the exact application origin. */
+export function hasValidSessionOrigin(request: NextRequest): boolean {
+  if (SAFE_METHODS.has(request.method.toUpperCase())) return true
+  const origin = request.headers.get('origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).origin === new URL(request.url).origin
+  } catch {
+    return false
+  }
+}
+
 export async function resolveRequestSession(request: NextRequest): Promise<{ session: SessionData; token: string } | null> {
   const authorization = request.headers.get('authorization')
   const bearerToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
@@ -14,6 +28,7 @@ export async function resolveRequestSession(request: NextRequest): Promise<{ ses
 
   const cookieToken = request.cookies.get(SESSION_COOKIE_NAME)?.value
   if (cookieToken && cookieToken !== bearerToken) {
+    if (!hasValidSessionOrigin(request)) return null
     const session = await validateSession(cookieToken)
     if (session) return { session, token: cookieToken }
   }
