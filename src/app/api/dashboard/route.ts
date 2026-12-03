@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
   try {
     const { session, response } = await requireAuth(request)
     if (response) return response
+    const businessId = session!.businessId
 
     const now = new Date()
     const todayStart = startOfDay(now).toISOString()
@@ -28,24 +29,25 @@ export async function GET(request: NextRequest) {
       completedOrders,
       cancelledOrders,
     ] = await Promise.all([
-      db.room.count(),
-      db.room.count({ where: { status: 'OCCUPIED' } }),
-      db.room.count({ where: { status: 'AVAILABLE' } }),
-      db.room.count({ where: { status: 'MAINTENANCE' } }),
-      db.room.count({ where: { status: 'RESERVED' } }),
-      db.order.count({ where: { createdAt: { gte: todayStart, lte: todayEnd } } }),
-      db.bill.findMany({ where: { paymentStatus: 'PAID', updatedAt: { gte: todayStart, lte: todayEnd } } }),
-      db.roomReservation.count({ where: { status: 'CHECKED_IN' } }),
+      db.room.count({ where: { businessId } }),
+      db.room.count({ where: { businessId, status: 'OCCUPIED' } }),
+      db.room.count({ where: { businessId, status: 'AVAILABLE' } }),
+      db.room.count({ where: { businessId, status: 'MAINTENANCE' } }),
+      db.room.count({ where: { businessId, status: 'RESERVED' } }),
+      db.order.count({ where: { businessId, createdAt: { gte: todayStart, lte: todayEnd } } }),
+      db.bill.findMany({ where: { businessId, paymentStatus: 'PAID', updatedAt: { gte: todayStart, lte: todayEnd } } }),
+      db.roomReservation.count({ where: { businessId, status: 'CHECKED_IN' } }),
       db.order.findMany({
+        where: { businessId },
         take: 10,
         orderBy: { createdAt: 'desc' },
         include: { table: true, items: { include: { menuItem: true } } },
       }),
-      db.order.count({ where: { status: 'PENDING' } }),
-      db.order.count({ where: { status: 'PREPARING' } }),
-      db.order.count({ where: { status: 'READY' } }),
-      db.order.count({ where: { status: 'COMPLETED' } }),
-      db.order.count({ where: { status: 'CANCELLED' } }),
+      db.order.count({ where: { businessId, status: 'PENDING' } }),
+      db.order.count({ where: { businessId, status: 'PREPARING' } }),
+      db.order.count({ where: { businessId, status: 'READY' } }),
+      db.order.count({ where: { businessId, status: 'COMPLETED' } }),
+      db.order.count({ where: { businessId, status: 'CANCELLED' } }),
     ])
 
     const todayRevenue = allBills.reduce((sum, b) => sum + Number(b.totalAmount), 0)
