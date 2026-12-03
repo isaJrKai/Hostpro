@@ -71,6 +71,9 @@ export async function PUT(
     if (!existingStaff) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 })
     }
+    if ((existingStaff.role === 'MANAGER' || role === 'MANAGER') && session.role !== 'OWNER') {
+      return NextResponse.json({ error: 'Only the venue owner can manage manager-level staff accounts' }, { status: 403 })
+    }
 
     // Check for duplicate email if changed (scoped to business)
     if (email && email !== existingStaff.email) {
