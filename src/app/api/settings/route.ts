@@ -5,7 +5,7 @@ import { requireRole } from '@/lib/api-auth'
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
+    const { session, response } = await requireRole(request, ['OWNER'])
     if (response) return response
 
     const business = await db.business.findUnique({
