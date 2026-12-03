@@ -801,6 +801,7 @@ export default function ShortStaysPage() {
                                   <div className="flex flex-wrap gap-1.5">
                                     <Button size="sm" className="h-8 rounded-lg bg-emerald-800 px-2.5 text-xs text-white hover:bg-emerald-900" disabled={updateStayStatus.isPending} onClick={() => updateStayStatus.mutate({ id: stay.id, status: 'CHECKED_IN' })}><CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Check in</Button>
                                     <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2.5 text-xs text-stone-600" disabled={updateStayStatus.isPending} onClick={() => { if (window.confirm('Cancel this stay? The dates will become available again.')) updateStayStatus.mutate({ id: stay.id, status: 'CANCELLED' }) }}>Cancel</Button>
+                                    {stay.checkIn.slice(0, 10) <= today && <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2.5 text-xs text-amber-800" disabled={updateStayStatus.isPending} onClick={() => { if (window.confirm('Mark this guest as a no-show?')) updateStayStatus.mutate({ id: stay.id, status: 'NO_SHOW' }) }}>No-show</Button>}
                                   </div>
                                 )}
                                 {stay.status === 'CHECKED_IN' && (
