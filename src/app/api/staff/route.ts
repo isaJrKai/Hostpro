@@ -53,9 +53,9 @@ export async function POST(request: NextRequest) {
 
     // Validate PIN if provided
     let pinHash: string | undefined
-    if (pin) {
-      if (!/^\d{4,6}$/.test(pin)) {
-        return NextResponse.json({ error: 'PIN must be 4-6 digits' }, { status: 400 })
+    if (pin !== undefined && pin !== null && pin !== '') {
+      if (typeof pin !== 'string' || !/^[0-9]{6}$/.test(pin)) {
+        return NextResponse.json({ error: 'New staff PINs must be exactly 6 digits' }, { status: 400 })
       }
       pinHash = hashPin(pin)
     }
