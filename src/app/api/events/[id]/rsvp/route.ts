@@ -30,7 +30,7 @@ export async function POST(
     if (!existing) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
 
     const ip = getClientIp(request)
-    if (!checkRateLimit(`event-rsvp:${ctx.businessId}:${id}:${ip}`, 5, 15 * 60 * 1000)) {
+    if (!(await checkRateLimit(`event-rsvp:${ctx.businessId}:${id}:${ip}`, 5, 15 * 60 * 1000))) {
       return NextResponse.json(
         { error: 'Too many RSVP attempts. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(formatRateLimitRetryAfter(15 * 60 * 1000)) } },
