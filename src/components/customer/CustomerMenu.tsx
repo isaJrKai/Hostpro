@@ -43,7 +43,7 @@ export function CustomerMenu() {
   const { data: items, isLoading, isError } = useQuery<MenuItem[]>({
     queryKey: ['customer-menu', venue?.id],
     queryFn: () =>
-      fetch(`/api/menu/items?businessId=${venue!.id}`).then((r) => {
+      fetch(`/api/menu/items?venueCode=${encodeURIComponent(venue!.code)}`).then((r) => {
         if (!r.ok) throw new Error('Failed to load menu')
         return r.json()
       }),

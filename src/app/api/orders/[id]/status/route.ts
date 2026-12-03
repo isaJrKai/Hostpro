@@ -1,62 +1,89 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/api-auth';
+import { createHash } from 'crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/api-auth'
+import { z } from 'zod/v4'
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const token = request.nextUrl.searchParams.get('token')
+    if (!token || token.length < 32 || token.length > 128) {
+      return NextResponse.json({ error: 'A valid order tracking token is required' }, { status: 401 })
+    }
+
+    const { id } = await params
+    const trackingTokenHash = createHash('sha256').update(token).digest('hex')
+    const order = await db.order.findFirst({
+      where: { id, trackingTokenHash },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        type: true,
+        totalAmount: true,
+        createdAt: true,
+        items: {
+          select: {
+            quantity: true,
+            price: true,
+            menuItem: { select: { name: true, prepTime: true } },
+          },
+        },
+      },
+    })
+
+    if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+
+    return NextResponse.json({
+      ...order,
+      totalAmount: Number(order.totalAmount),
+      items: order.items.map((item) => ({
+        quantity: item.quantity,
+        menuItem: { name: item.menuItem.name, price: Number(item.price), prepTime: item.menuItem.prepTime },
+      })),
+    })
+  } catch (error) {
+    console.error('Customer order tracking error:', error)
+    return NextResponse.json({ error: 'Failed to load order status' }, { status: 500 })
+  }
+}
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireAuth(request);
-    if (response) return response;
+    const { session, response } = await requireAuth(request)
+    if (response) return response
 
-    const { id } = await params;
-    const body = await request.json();
-    const { status } = body;
-
-    if (!status) {
-      return NextResponse.json(
-        { error: 'Status is required' },
-        { status: 400 }
-      );
+    const { id } = await params
+    const parsed = z.object({
+      status: z.enum(['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SERVED', 'COMPLETED', 'CANCELLED']),
+    }).strict().safeParse(await request.json())
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid order status' }, { status: 400 })
     }
 
-    const validStatuses = ['PENDING', 'PREPARING', 'READY', 'SERVED', 'COMPLETED', 'CANCELLED'];
-    if (!validStatuses.includes(status)) {
-      return NextResponse.json(
-        { error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` },
-        { status: 400 }
-      );
-    }
-
-    const existingOrder = await db.order.findFirst({ where: { id, businessId: session.businessId } });
-    if (!existingOrder) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-    }
+    const existingOrder = await db.order.findFirst({
+      where: { id, businessId: session!.businessId },
+      select: { id: true },
+    })
+    if (!existingOrder) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 
     const order = await db.order.update({
       where: { id },
-      data: { status },
+      data: { status: parsed.data.status },
       include: {
-        table: {
-          select: { id: true, name: true, location: true },
-        },
-        items: {
-          include: {
-            menuItem: {
-              select: { id: true, name: true, price: true },
-            },
-          },
-        },
+        table: { select: { id: true, name: true, location: true } },
+        items: { include: { menuItem: { select: { id: true, name: true, price: true } } } },
       },
-    });
-
-    return NextResponse.json(order);
+    })
+    return NextResponse.json(order)
   } catch (error) {
-    console.error('Error updating order status:', error);
-    return NextResponse.json(
-      { error: 'Failed to update order status' },
-      { status: 500 }
-    );
+    console.error('Error updating order status:', error)
+    return NextResponse.json({ error: 'Failed to update order status' }, { status: 500 })
   }
 }

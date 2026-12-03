@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useCustomerSession } from '@/store/customer-session'
 import { useCurrency } from '@/lib/format'
@@ -94,25 +94,25 @@ const STATUS_CONFIG: Record<string, {
 export function CustomerTracking() {
   const { venue, currentOrder, setCurrentOrder, reset, setStep } = useCustomerSession()
   const { format } = useCurrency()
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const { data: latestOrder, isLoading } = useQuery<ApiOrder[]>({
-    queryKey: ['customer-latest-order', venue?.id],
+  const { data: latestOrder, isLoading } = useQuery<ApiOrder>({
+    queryKey: ['customer-order-status', currentOrder?.id],
     queryFn: () =>
-      fetch(`/api/orders?limit=5&businessId=${venue!.id}`).then((r) => {
+      fetch(`/api/orders/${encodeURIComponent(currentOrder!.id)}/status?token=${encodeURIComponent(currentOrder!.trackingToken)}`).then((r) => {
         if (!r.ok) throw new Error('Failed to fetch order')
         return r.json()
       }),
     refetchInterval: 5000,
-    enabled: !!currentOrder && !!venue?.id,
+    enabled: !!currentOrder?.id && !!currentOrder?.trackingToken,
   })
 
   useEffect(() => {
     if (!latestOrder || !currentOrder) return
-    const match = latestOrder.find((o) => o.id === currentOrder.id)
-    if (match && match.status !== currentOrder.status) {
+    const match = latestOrder
+    if (match.id === currentOrder.id && match.status !== currentOrder.status) {
       setCurrentOrder({
         id: match.id,
+        trackingToken: currentOrder.trackingToken,
         orderNumber: match.orderNumber,
         status: match.status,
         items: match.items.map((i) => ({

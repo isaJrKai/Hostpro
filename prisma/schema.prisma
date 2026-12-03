@@ -242,6 +242,7 @@ model Order {
   tableId         String?
   table           DiningTable? @relation(fields: [tableId], references: [id])
   reservationId   String?
+  trackingTokenHash String?      @unique
   type            String       @default("DINE_IN") // DINE_IN, TAKEAWAY, DELIVERY
   status          String       @default("PENDING") // PENDING, CONFIRMED, PREPARING, READY, SERVED, COMPLETED, CANCELLED
   staffNote       String?

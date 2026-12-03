@@ -10,7 +10,7 @@ export function getClientIp(request: Request): string {
   const realIp = request.headers.get('x-real-ip')
   const directIp = request.headers.get('cf-connecting-ip')
 
-  return (forwardedFor?.split(',')[0]?.trim() || realIp || directIp || 'unknown').toLowerCase()
+  return (directIp || realIp || forwardedFor?.split(',')[0]?.trim() || 'unknown').toLowerCase()
 }
 
 export function checkRateLimit(key: string, limit: number, windowMs: number): boolean {

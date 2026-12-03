@@ -48,7 +48,7 @@ export function CustomerCart() {
   const { data: tables, isLoading: tablesLoading } = useQuery<Table[]>({
     queryKey: ['customer-tables', venue?.id],
     queryFn: () =>
-      fetch(`/api/tables?businessId=${venue!.id}`).then((r) => {
+      fetch(`/api/tables?venueCode=${encodeURIComponent(venue!.code)}`).then((r) => {
         if (!r.ok) throw new Error('Failed to load tables')
         return r.json()
       }),
@@ -76,7 +76,7 @@ export function CustomerCart() {
       if (staffNote.trim()) {
         body.staffNote = staffNote.trim()
       }
-      const res = await fetch(`/api/orders?businessId=${venue!.id}`, {
+      const res = await fetch(`/api/orders?venueCode=${encodeURIComponent(venue!.code)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -90,6 +90,7 @@ export function CustomerCart() {
     onSuccess: (order) => {
       setCurrentOrder({
         id: order.id,
+        trackingToken: order.trackingToken,
         orderNumber: order.orderNumber,
         status: order.status,
         items: order.items.map((i: { menuItem: { name: string; price: number }; quantity: number }) => ({
