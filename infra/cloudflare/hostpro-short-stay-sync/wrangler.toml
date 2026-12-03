@@ -1,0 +1,8 @@
+name = "hostpro-short-stay-sync"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"]
