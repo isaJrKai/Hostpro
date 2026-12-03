@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { verifyPassword, createBusinessSession } from '@/lib/auth'
 import { checkRateLimit, formatRateLimitRetryAfter, getClientIp } from '@/lib/rate-limit'
 import { z } from 'zod/v4'
+import { clientSafeSession, withSessionCookie } from '@/lib/session-cookie'
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
       businessId: user.businessId,
     })
 
-    return NextResponse.json({ session })
+    return withSessionCookie({ session: clientSafeSession(session) }, session)
   } catch (error) {
     console.error('Login error:', error)
     return NextResponse.json({ error: 'Login failed' }, { status: 500 })
