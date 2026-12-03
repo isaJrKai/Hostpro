@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod/v4'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/api-auth'
-import { validateSession } from '@/lib/auth'
+import { hashSessionToken, validateSession } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   const { session, response } = await requireAuth(request)
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     const updated = await db.session.updateMany({
       where: {
-        token: session!.token,
+        token: hashSessionToken(session!.token),
         userId: session!.userId,
         expiresAt: { gt: new Date() },
       },
