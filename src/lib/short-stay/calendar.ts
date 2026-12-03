@@ -31,8 +31,9 @@ function isPrivateIpv4(host: string): boolean {
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127) ||
-    (a === 192 && b === 0) ||
-    (a === 198 && (b === 18 || b === 19));
+    (a === 192 && (b === 0 || b === 88 || b === 168)) ||
+    (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+    (a === 203 && b === 0);
 }
 
 function isLocalHostname(hostname: string): boolean {
