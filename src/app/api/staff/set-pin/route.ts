@@ -28,11 +28,17 @@ export async function PUT(request: NextRequest) {
 
     const pinHash = hashPin(pin)
 
-    const updated = await db.staff.updateMany({
-      where: { id: staffId, businessId: session.businessId },
-      data: { pinHash },
+    const updated = await db.$transaction(async (tx) => {
+      const changed = await tx.staff.updateMany({
+        where: { id: staffId, businessId: session.businessId },
+        data: { pinHash },
+      })
+      if (changed.count !== 1) return 0
+      // A PIN reset invalidates existing sessions for that staff account.
+      await tx.session.deleteMany({ where: { staffId, businessId: session.businessId } })
+      return changed.count
     })
-    if (updated.count !== 1) return NextResponse.json({ error: 'Staff member changed. Reload and try again.' }, { status: 409 })
+    if (updated !== 1) return NextResponse.json({ error: 'Staff member changed. Reload and try again.' }, { status: 409 })
 
     return NextResponse.json({ success: true, staffCode: staff.staffCode })
   } catch (error) {
