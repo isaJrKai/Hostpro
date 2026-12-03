@@ -59,9 +59,21 @@ export async function PUT(
     if (!parsed.success) return NextResponse.json({ error: 'Invalid order details', details: parsed.error.issues }, { status: 400 })
     const { tableId, type, staffNote } = parsed.data
 
-    const existingOrder = await db.order.findFirst({ where: { id, businessId: session.businessId } });
+    const existingOrder = await db.order.findFirst({
+      where: { id, businessId: session.businessId },
+      select: { id: true, status: true, bill: { select: { paymentStatus: true } } },
+    });
     if (!existingOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+    if (
+      existingOrder.status === 'COMPLETED' ||
+      existingOrder.status === 'CANCELLED' ||
+      existingOrder.bill?.paymentStatus === 'PAID'
+    ) {
+      return NextResponse.json({
+        error: 'Completed, cancelled or paid orders cannot be edited',
+      }, { status: 409 });
     }
 
     if (tableId) {
