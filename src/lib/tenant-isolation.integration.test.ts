@@ -326,7 +326,16 @@ databaseTest('resetting a staff PIN revokes the staff sessions and stores only a
       where: { id: staff.id, businessId: business.id },
       select: { pinHash: true },
     })
-    expect(stored?.pinHash).toStartWith('scrypt$16384$8$1$')
+    expect(typeof stored?.pinHash === 'string' && stored.pinHash.startsWith('scrypt$16384$8$1
+    expect(verifyPin('604281', stored?.pinHash ?? '')).toBe(true)
+    expect(await validateSession(staffSession.token)).toBeNull()
+  } finally {
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
+    if (businessId) await db.business.deleteMany({ where: { id: businessId } })
+    if (organizationId) await db.organization.deleteMany({ where: { id: organizationId } })
+  }
+})
+)).toBe(true)
     expect(verifyPin('604281', stored?.pinHash ?? '')).toBe(true)
     expect(await validateSession(staffSession.token)).toBeNull()
   } finally {
