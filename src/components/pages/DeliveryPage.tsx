@@ -345,7 +345,7 @@ export default function DeliveryPage() {
         try {
           return (
             formatDate(parseISO(d.updatedAt || d.createdAt), 'yyyy-MM-dd') ===
-            format(new Date(), 'yyyy-MM-dd')
+            formatDate(new Date(), 'yyyy-MM-dd')
           )
         } catch {
           return false
