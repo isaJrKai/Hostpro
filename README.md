@@ -37,9 +37,9 @@ Authentication is custom token-based with scrypt password hashing and per-sessio
 
 ## Recent production hardening
 
-The project now includes basic rate limiting on the main business and staff login endpoints to reduce brute-force attacks and abuse, along with stricter input normalization for login credentials.
+Authentication uses scrypt password/PIN hashing, hashed high-entropy session tokens, HttpOnly session cookies, and database-backed session validation. Login and public-order abuse controls use an atomic PostgreSQL rate-limit table shared across application instances.
 
-This is a first step only; production deployments should use a shared rate-limit store such as Redis and a trusted reverse-proxy configuration for client IP detection.
+Client IP detection prioritizes Cloudflare's connecting-IP header, then trusted proxy headers. Deployments should only accept forwarded headers from infrastructure they control.
 
 ## Getting started
 
