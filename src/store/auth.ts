@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type WorkspaceRole = 'OWNER' | 'MANAGER' | 'RECEPTIONIST' | 'BARTENDER' | 'WAITER' | 'KITCHEN' | 'HOUSEKEEPING'
+export type WorkspaceRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'RECEPTIONIST' | 'BARTENDER' | 'WAITER' | 'KITCHEN' | 'HOUSEKEEPING'
 
 export const WORKSPACE_LABELS: Record<WorkspaceRole, string> = {
   OWNER: 'Business Overview',
+  ADMIN: 'Administrator Workspace',
   MANAGER: 'Operations Hub',
   RECEPTIONIST: 'Front Desk',
   WAITER: 'Waiter Station',

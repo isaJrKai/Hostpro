@@ -14,7 +14,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST'])
     if (response) return response
 
     const { id } = await params

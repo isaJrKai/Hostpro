@@ -19,7 +19,7 @@ HostPro is an all-in-one hospitality management platform for bars, restaurants, 
 - Guided onboarding for new businesses
 
 ### For customers
-Open the app with `?c=1`, enter a 6-character venue code, browse the menu, place an order, and track order status live.
+Open the app with `?c=1`, enter a 6-character venue code, browse the menu, place an order, and check current order status.
 
 **Roles supported:** Owner, Manager, Admin (business sign-in), and Waiter, Bartender, Kitchen, Housekeeper, Receptionist (staff PIN sign-in).
 
@@ -37,9 +37,9 @@ Authentication is custom token-based with scrypt password hashing and per-sessio
 
 ## Recent production hardening
 
-The project now includes basic rate limiting on the main business and staff login endpoints to reduce brute-force attacks and abuse, along with stricter input normalization for login credentials.
+Authentication uses scrypt password/PIN hashing, hashed high-entropy session tokens, HttpOnly session cookies, and database-backed session validation. Login and public-order abuse controls use an atomic PostgreSQL rate-limit table shared across application instances.
 
-This is a first step only; production deployments should use a shared rate-limit store such as Redis and a trusted reverse-proxy configuration for client IP detection.
+Client IP detection prioritizes Cloudflare's connecting-IP header, then trusted proxy headers. Deployments should only accept forwarded headers from infrastructure they control.
 
 ## Getting started
 
@@ -98,18 +98,20 @@ docs/             audit, screenshots, and dev notes
 - [`docs/HOSTPRO_MEGA_AUDIT.md`](docs/HOSTPRO_MEGA_AUDIT.md) — full database, API, UI, and auth reference
 - [`docs/dev-notes/`](docs/dev-notes) — notes on multi-tenancy and fetch fixes
 
-## Known production gaps
+## Production status and remaining work
 
-Before treating this as production-ready, address the following:
+The current codebase includes PostgreSQL-backed atomic rate limiting, hashed session tokens, scrypt password/PIN hashing, tenant-scoped API access, multi-venue membership, reservation-overlap protection, short-stay iCal calendar exchange, and GitHub Actions quality gates.
 
-1. Use a shared rate limiter (Redis or equivalent) instead of in-memory limits.
-2. Add request validation across all API routes, not just auth and onboarding.
-3. Add automated tests for authentication, permissions, orders, inventory, and reservations.
-4. Complete real-time wiring for order tracking and kitchen display.
-5. Move images and uploads out of the database and into object storage.
-6. Add audit logging, pagination, and stronger tenant-isolation tests.
-7. Implement payments, receipts, and notifications with secure provider integration.
-8. Set up CI/CD, staging, backups, monitoring, and a rollback plan.
+Remaining production work should be tracked against the live deployment rather than this README alone:
+
+1. Verify short-stay encryption and scheduled-sync configuration in the production environment before enabling channel feeds.
+2. Finish and verify real-time order and kitchen updates; customer tracking should not be described as instantaneous until that path is proven.
+3. Complete provider-backed payment, receipt, and notification integrations where required by each operator.
+4. Confirm object-storage handling for all media and uploads, with access controls and lifecycle policies.
+5. Establish and rehearse database backups, restore procedures, monitoring, and rollback.
+6. Continue expanding API validation, permission tests, and audit logging across operational modules.
+
+The file docs/HOSTPRO_MEGA_AUDIT.md is a historical architecture snapshot and may lag the current implementation. Source code, Prisma migrations, and CI results are authoritative.
 
 ## Security
 

@@ -2,8 +2,10 @@
 
 import { Suspense, useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuth, getAuthPersist } from '@/store/auth'
 import { useNavigation } from '@/store/navigation'
+import { useAppConfig } from '@/store/app-config'
 import { WorkspaceRouter } from '@/components/workspaces/WorkspaceRouter'
 import { EntryScreen } from '@/components/auth/EntryScreen'
 import { BusinessSignIn } from '@/components/auth/BusinessSignIn'
@@ -42,12 +44,27 @@ function HomeContent() {
   const searchParams = useSearchParams()
   const { session, isInitialized, setSession, setInitialized } = useAuth()
   const { setCurrentPage } = useNavigation()
+  const queryClient = useQueryClient()
+  const setNotOnboarded = useAppConfig((state) => state.setNotOnboarded)
 
   const isCustomerMode = searchParams.get('c') === '1' || searchParams.get('customer') === '1' || searchParams.get('venue') != null
 
   const [authScreen, setAuthScreen] = useState<AuthScreen>('entry')
   const [rehydrated, setRehydrated] = useState(false)
   const validated = useRef(false)
+  const previousSessionScope = useRef<string | null>(null)
+  const sessionScope = session
+    ? [session.identity, session.userId || session.staffId || '', session.businessId].join(':')
+    : null
+
+  // Clear client-side tenant data whenever the authenticated identity or venue changes.
+  // This prevents cached records and workspace configuration from crossing account boundaries.
+  useEffect(() => {
+    if (!isInitialized || previousSessionScope.current === sessionScope) return
+    previousSessionScope.current = sessionScope
+    queryClient.clear()
+    setNotOnboarded()
+  }, [isInitialized, sessionScope, queryClient, setNotOnboarded])
 
   // ── Track Zustand persist rehydration ──
   useEffect(() => {

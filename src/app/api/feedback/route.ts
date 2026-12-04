@@ -5,7 +5,7 @@ import { z } from 'zod/v4'
 
 export async function GET(request: NextRequest) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER'])
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN'])
     if (response) return response
 
     const { searchParams } = new URL(request.url)
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
+    const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST'])
     if (response) return response
 
     const parsed = z.object({

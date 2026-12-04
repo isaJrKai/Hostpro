@@ -19,7 +19,6 @@ import {
   Trash2,
   AlertTriangle,
   ImageIcon,
-  UserCircle,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -32,8 +31,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { apiFetch } from '@/lib/api-client'
-import { useUserRole, ROLE_LABELS } from '@/store/user-role'
-import type { WorkspaceRole } from '@/store/auth'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -112,7 +109,6 @@ export default function SettingsPage() {
   const { setTheme, theme: resolvedTheme } = useTheme()
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { role, setRole } = useUserRole()
 
   // ---- local form state ----------------------------------------------------
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
@@ -311,36 +307,6 @@ export default function SettingsPage() {
           <Save className="mr-2 h-4 w-4" />
           {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
         </Button>
-      </motion.div>
-
-      {/* Role Selector */}
-      <motion.div variants={fadeInUp} custom={1}>
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <UserCircle className="h-4 w-4 text-amber-600" />
-              Workspace Role
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Select your role to see a personalized dashboard optimized for your daily tasks.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Select
-              value={role ?? ''}
-              onValueChange={(v) => setRole((v || null) as WorkspaceRole)}
-            >
-              <SelectTrigger className="w-full max-w-xs">
-                <SelectValue placeholder="Select a role (optional)" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(ROLE_LABELS).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>{label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </CardContent>
-        </Card>
       </motion.div>
 
       {isDirty && (
