@@ -23,10 +23,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "HostPro | Hospitality Operations",
   description: "A connected operations platform for hotels, restaurants, bars and multi-venue hospitality groups.",
+  manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/logo.svg",
+    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
     shortcut: "/logo.svg",
-    apple: "/logo.svg",
+    apple: [{ url: "/logo.svg", type: "image/svg+xml" }],
   },
 };
 
