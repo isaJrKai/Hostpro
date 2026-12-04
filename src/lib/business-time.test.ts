@@ -18,6 +18,14 @@ describe('business timezone calendar boundaries', () => {
     expect(bounds.end.toISOString()).toBe('2026-03-09T04:00:00.000Z')
   })
 
+  test('business-local date keys can be matched to date-only UTC storage', () => {
+    const businessDate = getBusinessDateKey(new Date('2026-12-04T23:30:00.000Z'), 'America/Los_Angeles')
+    expect(businessDate).toBe('2026-12-04')
+    const storedDateBounds = getBusinessDayBoundsForDate(businessDate, 'UTC')
+    expect(storedDateBounds.start.toISOString()).toBe('2026-12-04T00:00:00.000Z')
+    expect(storedDateBounds.end.toISOString()).toBe('2026-12-05T00:00:00.000Z')
+  })
+
   test('rejects impossible calendar dates', () => {
     expect(() => getBusinessDayBoundsForDate('2026-02-30', 'UTC')).toThrow()
   })
