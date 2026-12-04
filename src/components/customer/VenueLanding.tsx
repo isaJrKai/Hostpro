@@ -16,7 +16,6 @@ import {
   MapPin,
   ChevronRight,
   Plus,
-  Star,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -57,11 +56,6 @@ export function VenueLanding() {
   const availableItems = useMemo(
     () => (items ?? []).filter((item) => item.isAvailable),
     [items]
-  )
-
-  const featuredItems = useMemo(
-    () => availableItems.slice(0, 6),
-    [availableItems]
   )
 
   const displayItems = useMemo(() => {
@@ -115,7 +109,7 @@ export function VenueLanding() {
                       : 'bg-amber-50 text-red-500'
                   }`}
                 >
-                  <Star className="h-5 w-5" />
+                  <UtensilsCrossed className="h-5 w-5" />
                 </div>
                 <span className="text-[11px] font-medium text-gray-700">All</span>
               </button>
@@ -147,64 +141,12 @@ export function VenueLanding() {
           </div>
         </div>
 
-        {/* Featured Section */}
-        {!activeCategory && !isLoading && featuredItems.length > 0 && (
-          <div className="mt-6">
-            <div className="flex items-center justify-between px-4 mb-3">
-              <h3 className="text-base font-bold text-gray-800">Featured</h3>
-              <button
-                onClick={() => setStep('menu')}
-                className="text-sm text-red-500 font-medium flex items-center gap-0.5 cursor-pointer"
-              >
-                View All <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex gap-3 overflow-x-auto px-4 pb-2 no-scrollbar">
-              {featuredItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    addToCart({
-                      menuItemId: item.id,
-                      name: item.name,
-                      price: item.price,
-                      image: item.image,
-                    })
-                    toast.success(`${item.name} added to cart`)
-                  }}
-                  className="min-w-[144px] max-w-[144px] bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 text-left cursor-pointer flex-shrink-0"
-                >
-                  <div className="relative h-24 bg-gray-100">
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center bg-amber-50">
-                        <UtensilsCrossed className="h-6 w-6 text-amber-300" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-2.5">
-                    <p className="text-sm font-medium text-gray-800 truncate">{item.name}</p>
-                    <p className="text-sm font-bold text-red-500 mt-0.5">
-                      {format(item.price)}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Items Grid / Popular Items */}
+        {/* Full menu or selected category */}
         <div className="mt-6 px-4 pb-4">
           <h3 className="text-base font-bold text-gray-800 mb-3">
             {activeCategory
               ? CATEGORIES.find((c) => c.type === activeCategory)?.label ?? 'Items'
-              : 'Popular Items'}
+              : 'Menu'}
           </h3>
 
           {isLoading ? (
