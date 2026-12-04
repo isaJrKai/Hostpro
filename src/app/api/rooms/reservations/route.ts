@@ -6,7 +6,7 @@ import { differenceInDays } from 'date-fns';
 import { getBusinessDayBoundsForDate } from '@/lib/business-time';
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'ADMIN', 'RECEPTIONIST'])
   if (response) return response
 
   try {
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'ADMIN', 'RECEPTIONIST'])
   if (response) return response
 
   try {
