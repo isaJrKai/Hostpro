@@ -4,7 +4,7 @@ import { requireRole } from '@/lib/api-auth';
 import { z } from 'zod/v4';
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
