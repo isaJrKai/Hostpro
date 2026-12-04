@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { requireRole } from '@/lib/api-auth';
 import { z } from 'zod/v4';
 import { differenceInDays } from 'date-fns';
+import { getBusinessDayBoundsForDate } from '@/lib/business-time';
 
 export async function GET(request: NextRequest) {
   const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
@@ -11,11 +12,31 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status')
+    const date = searchParams.get('date')
     const allowedStatuses = ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'NO_SHOW']
     if (status && !allowedStatuses.includes(status)) return NextResponse.json({ error: 'Invalid reservation status' }, { status: 400 })
 
     const where: Record<string, unknown> = { businessId: session!.businessId }
     if (status) where.status = status
+    if (date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return NextResponse.json({ error: 'Date must use YYYY-MM-DD format' }, { status: 400 })
+      }
+      const business = await db.business.findUnique({
+        where: { id: session!.businessId },
+        select: { timezone: true },
+      })
+      let bounds: { start: Date; end: Date }
+      try {
+        bounds = getBusinessDayBoundsForDate(date, business?.timezone || 'UTC')
+      } catch {
+        return NextResponse.json({ error: 'Date is not a valid calendar date' }, { status: 400 })
+      }
+      where.OR = [
+        { checkIn: { gte: bounds.start, lt: bounds.end } },
+        { checkOut: { gte: bounds.start, lt: bounds.end } },
+      ]
+    }
 
     const reservations = await db.roomReservation.findMany({
       where,
