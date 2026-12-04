@@ -9,7 +9,6 @@ import {
   DoorOpen,
   LogIn,
   LogOut,
-  Users,
   Clock,
   Plus,
 } from 'lucide-react'
@@ -17,6 +16,8 @@ import {
 import { MobileWorkspaceLayout } from '@/components/workspaces/MobileWorkspaceLayout'
 import { useNavigation } from '@/store/navigation'
 import { useAuth } from '@/store/auth'
+import { useAppConfig } from '@/store/app-config'
+import { getBusinessDateKey } from '@/lib/business-time'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -43,8 +44,8 @@ function getGreeting(): string {
   return 'Good evening'
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+function todayISO(timeZone: string): string {
+  return getBusinessDateKey(new Date(), timeZone)
 }
 
 // ---------- sub-components ----------
@@ -126,8 +127,10 @@ interface Room {
 
 function ReceptionHome() {
   const { session } = useAuth()
+  const { business } = useAppConfig()
   const { setCurrentPage } = useNavigation()
-  const today = todayISO()
+  const businessTimeZone = business?.timezone || 'UTC'
+  const today = todayISO(businessTimeZone)
 
   const headers = {
     Authorization: `Bearer ${session?.token}`,
@@ -187,12 +190,13 @@ function ReceptionHome() {
             weekday: 'long',
             month: 'long',
             day: 'numeric',
+            timeZone: businessTimeZone,
           })}
         </p>
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard
           label="Today's Check-ins"
           value={checkIns}
@@ -215,11 +219,11 @@ function ReceptionHome() {
           isLoading={roomsLoading}
         />
         <StatCard
-          label="Walk-ins"
-          value={0}
-          icon={Users}
+          label="Reservations today"
+          value={reservations.length}
+          icon={CalendarDays}
           color="bg-amber-500"
-          isLoading={false}
+          isLoading={resLoading}
         />
       </div>
 
