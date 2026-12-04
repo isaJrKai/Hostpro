@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
 
 export async function GET(request: NextRequest) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPING'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'RECEPTIONIST', 'HOUSEKEEPING'])
   if (response) return response
 
   try {
