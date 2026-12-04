@@ -25,12 +25,9 @@ export const metadata: Metadata = {
   description: "A connected operations platform for hotels, restaurants, bars and multi-venue hospitality groups.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [
-      { url: "/logo.svg", type: "image/svg+xml" },
-      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-    ],
+    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
     shortcut: "/logo.svg",
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/logo.svg", type: "image/svg+xml" }],
   },
 };
 
