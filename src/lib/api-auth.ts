@@ -15,10 +15,16 @@ export async function requireAuth(req: NextRequest) {
   return { session, response: null }
 }
 
+export function hasRequiredRole(actualRole: string, allowedRoles: readonly string[]): boolean {
+  // Business ADMIN is equivalent to MANAGER at the API boundary, but never
+  // gains OWNER-only capabilities by implication.
+  return allowedRoles.includes(actualRole) || (actualRole === 'ADMIN' && allowedRoles.includes('MANAGER'))
+}
+
 export async function requireRole(req: NextRequest, roles: string[]) {
   const { session, response } = await requireAuth(req)
   if (response) return { session: null, response }
-  if (!roles.includes(session.role)) {
+  if (!hasRequiredRole(session.role, roles)) {
     return { session: null, response: NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 }) }
   }
   return { session, response: null }
