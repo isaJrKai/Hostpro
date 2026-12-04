@@ -35,7 +35,7 @@ export function MobileWorkspaceLayout({ tabs, children, title, headerRight }: Mo
   return (
     <div className="h-dvh flex flex-col bg-background">
       {/* Header */}
-      <header className="flex-shrink-0 flex h-14 items-center gap-3 border-b px-4">
+      <header className="flex-shrink-0 flex h-14 items-center gap-3 border-b border-white/35 bg-background/90 backdrop-blur-md px-4 dark:border-white/10">
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-semibold truncate">
             {title || activeTab.label}
@@ -62,7 +62,7 @@ export function MobileWorkspaceLayout({ tabs, children, title, headerRight }: Mo
       </main>
 
       {/* Bottom tabs */}
-      <nav className="flex-shrink-0 border-t bg-background safe-area-bottom">
+      <nav className="flex-shrink-0 border-t border-white/35 bg-background/92 backdrop-blur-md safe-area-bottom dark:border-white/10">
         <div className="flex">
           {tabs.map((tab) => {
             const Icon = tab.icon
