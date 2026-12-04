@@ -59,6 +59,9 @@ function WorkspaceRenderer() {
           case 'MANAGER':
             mod = (await import('@/components/workspaces/ManagerWorkspace')).ManagerWorkspace
             break
+          case 'ADMIN':
+            mod = (await import('@/components/workspaces/AdminWorkspace')).AdminWorkspace
+            break
           case 'WAITER':
             mod = (await import('@/components/workspaces/WaiterWorkspace')).WaiterWorkspace
             break
