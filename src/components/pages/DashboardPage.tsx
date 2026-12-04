@@ -384,7 +384,7 @@ export default function DashboardPage() {
                       <div key={res.id} className="flex items-center justify-between text-sm">
                         <div>
                           <p className="font-medium">{res.guestName}</p>
-                          <p className="text-xs text-muted-foreground">{isToday(res.checkIn) ? 'Checking in' : 'Checking out'}</p>
+                          <p className="text-xs text-muted-foreground">{isToday(res.checkIn, businessTimeZone) ? 'Checking in' : 'Checking out'}</p>
                         </div>
                         <Badge className={statusColors[res.status] || ''}>{res.status.replace('_', ' ')}</Badge>
                       </div>
