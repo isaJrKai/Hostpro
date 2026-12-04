@@ -9,6 +9,7 @@ import {
   DoorOpen,
   LogIn,
   LogOut,
+  Users,
   Clock,
   Plus,
 } from 'lucide-react'
