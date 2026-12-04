@@ -13,14 +13,14 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import { useAppConfig } from '@/store/app-config'
-import { useCurrency, formatNumber } from '@/lib/format'
+import { useCurrency } from '@/lib/format'
+import { getBusinessDateKey } from '@/lib/business-time'
 import { useAuth, type WorkspaceRole } from '@/store/auth'
 import { useNavigation } from '@/store/navigation'
 import { apiFetch } from '@/lib/api-client'
 import {
-  DollarSign, ShoppingCart, BedDouble, Users, Wine, UtensilsCrossed,
-  Grid3X3, Clock, LogIn, LogOut, DoorOpen, ChefHat, CalendarCheck,
-  CreditCard, Star, Sparkles, TrendingUp, BarChart3, MessageSquare,
+  DollarSign, ShoppingCart, BedDouble, Grid3X3, Clock, LogIn, LogOut,
+  DoorOpen, ChefHat, CalendarCheck, CreditCard, Sparkles, TrendingUp, BarChart3,
 } from 'lucide-react'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -42,8 +42,6 @@ interface TableData { id: string; name: string; status: string; capacity: number
 interface RoomData { id: string; number: string; status: string; floor: number; type: { name: string; basePrice: number } }
 interface ReservationData { id: string; guestName: string; checkIn: string; checkOut: string; status: string }
 interface BillData { id: string; billNumber: string; type: string; guestName: string; totalAmount: number; paymentMethod: string | null; paymentStatus: string; createdAt: string }
-interface OrderItem { id: string; name: string; quantity: number; price: number }
-interface MenuItem { id: string; name: string; price: number; category: { type: string } }
 interface HKTask { id: string; status: string; type: string; roomId: string }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -79,10 +77,8 @@ function getGreeting() {
   return 'Good evening'
 }
 
-function isToday(dateStr: string) {
-  const d = new Date(dateStr)
-  const now = new Date()
-  return d.toDateString() === now.toDateString()
+function isToday(dateStr: string, timeZone: string) {
+  return dateStr.slice(0, 10) === getBusinessDateKey(new Date(), timeZone)
 }
 
 // ─── Animation ──────────────────────────────────────────────────────────────
@@ -95,6 +91,7 @@ const item = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, trans
 export default function DashboardPage() {
   const { business } = useAppConfig()
   const businessType = business?.type ?? null
+  const businessTimeZone = business?.timezone || 'UTC'
   const { format } = useCurrency()
   const { session } = useAuth()
   const role = session?.role as WorkspaceRole | undefined
@@ -113,13 +110,15 @@ export default function DashboardPage() {
     queryKey: ['rooms'], queryFn: () => apiFetch('/api/rooms').then((r) => r.json()), staleTime: 30_000,
   })
   const { data: reservations = [] } = useQuery<ReservationData[]>({
-    queryKey: ['room-reservations'], queryFn: () => apiFetch('/api/rooms/reservations').then((r) => r.json()), staleTime: 30_000,
+    queryKey: ['room-reservations', businessTimeZone],
+    queryFn: () => apiFetch('/api/rooms/reservations?date=' + getBusinessDateKey(new Date(), businessTimeZone)).then((r) => {
+      if (!r.ok) throw new Error('Failed to load reservations')
+      return r.json()
+    }),
+    staleTime: 30_000,
   })
   const { data: bills = [] } = useQuery<BillData[]>({
     queryKey: ['bills'], queryFn: () => apiFetch('/api/bills').then((r) => r.json()), staleTime: 30_000,
-  })
-  const { data: menuItems = [] } = useQuery<MenuItem[]>({
-    queryKey: ['menu-items'], queryFn: () => apiFetch('/api/menu/items').then((r) => r.json()), staleTime: 60_000,
   })
   const { data: hkTasks = [] } = useQuery<HKTask[]>({
     queryKey: ['hk-tasks'], queryFn: () => apiFetch('/api/rooms/housekeeping').then((r) => r.json()), staleTime: 30_000,
@@ -135,18 +134,11 @@ export default function DashboardPage() {
   const kitchenQueue = dash.orderStats.pending + dash.orderStats.preparing
   const ordersWaiting = dash.orderStats.ready
   const occupiedRate = dash.totalRooms > 0 ? Math.round((dash.occupiedRooms / dash.totalRooms) * 100) : 0
-  const todayCheckins = reservations.filter((r) => r.status === 'CONFIRMED' && isToday(r.checkIn)).length
-  const todayCheckouts = reservations.filter((r) => r.status === 'CHECKED_IN' && isToday(r.checkOut)).length
+  const todayCheckins = reservations.filter((r) => r.status === 'CONFIRMED' && isToday(r.checkIn, businessTimeZone)).length
+  const todayCheckouts = reservations.filter((r) => r.status === 'CHECKED_IN' && isToday(r.checkOut, businessTimeZone)).length
   const vacantRooms = rooms.filter((r) => r.status === 'AVAILABLE').length
   const paidBills = bills.filter((b) => b.paymentStatus === 'PAID')
-  const totalRevenue = paidBills.reduce((s, b) => s + b.totalAmount, 0)
-  const todayReservations = reservations.filter((r) => isToday(r.checkIn) || isToday(r.checkOut))
-
-  // Popular items: count from recent orders (client-side aggregate)
-  const drinkItems = menuItems.filter((m) => m.category?.type === 'DRINK')
-  const foodItems = menuItems.filter((m) => m.category?.type === 'FOOD')
-  const popularDrinks = drinkItems.slice(0, 3).map((m) => ({ name: m.name, price: m.price }))
-  const popularMeals = foodItems.slice(0, 3).map((m) => ({ name: m.name, price: m.price }))
+  const todayReservations = reservations.filter((r) => isToday(r.checkIn, businessTimeZone) || isToday(r.checkOut, businessTimeZone))
 
   // Housekeeping status
   const hkPending = hkTasks.filter((t) => t.status === 'PENDING').length
@@ -265,7 +257,7 @@ export default function DashboardPage() {
               <KPICard icon={LogIn} label="Check-ins Today" value={String(todayCheckins)} color="text-sky-600" bg="bg-sky-50 dark:bg-sky-950/30" />
               <KPICard icon={LogOut} label="Check-outs Today" value={String(todayCheckouts)} color="text-rose-600" bg="bg-rose-50 dark:bg-rose-950/30" />
               <KPICard icon={DoorOpen} label="Vacant Rooms" value={String(vacantRooms)} color="text-green-600" bg="bg-green-50 dark:bg-green-950/30" />
-              <KPICard icon={DollarSign} label="Revenue Today" value={format(totalRevenue)} color="text-amber-600" bg="bg-amber-50 dark:bg-amber-950/30" />
+              <KPICard icon={DollarSign} label="Revenue Today" value={format(dash.todayRevenue)} color="text-amber-600" bg="bg-amber-50 dark:bg-amber-950/30" />
             </>
           )}
         </motion.div>
@@ -349,60 +341,8 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Bottom Row: Popular Items + Recent Activity */}
+      {/* Recent operational activity */}
       <div className="grid md:grid-cols-2 gap-6">
-        {/* Popular Drinks — BAR & Combined */}
-        {(hasBar(businessType)) && (
-          <motion.div variants={item}>
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Wine className="h-4 w-4" /> Popular Drinks</CardTitle></CardHeader>
-              <CardContent>
-                {popularDrinks.length > 0 ? (
-                  <div className="space-y-3">
-                    {popularDrinks.map((item, i) => (
-                      <div key={item.name} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold">{i + 1}</span>
-                          <span className="text-sm font-medium">{item.name}</span>
-                        </div>
-                        <span className="text-sm text-muted-foreground">{format(item.price)}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState icon={Wine} title="No drinks listed" description="Add drink items to your menu." className="py-4" />
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
-        {/* Popular Meals — RESTAURANT & Combined */}
-        {hasFood(businessType) && (
-          <motion.div variants={item}>
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><UtensilsCrossed className="h-4 w-4" /> Popular Meals</CardTitle></CardHeader>
-              <CardContent>
-                {popularMeals.length > 0 ? (
-                  <div className="space-y-3">
-                    {popularMeals.map((m, i) => (
-                      <div key={m.name} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold">{i + 1}</span>
-                          <span className="text-sm font-medium">{m.name}</span>
-                        </div>
-                        <span className="text-sm text-muted-foreground">{format(m.price)}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState icon={UtensilsCrossed} title="No meals listed" description="Add food items to your menu." className="py-4" />
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
         {/* Recent Payments — BAR, RESTAURANT */}
         {(hasBar(businessType) || hasFood(businessType)) && (
           <motion.div variants={item}>
