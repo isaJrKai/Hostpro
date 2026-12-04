@@ -19,7 +19,7 @@ HostPro is an all-in-one hospitality management platform for bars, restaurants, 
 - Guided onboarding for new businesses
 
 ### For customers
-Open the app with `?c=1`, enter a 6-character venue code, browse the menu, place an order, and track order status live.
+Open the app with `?c=1`, enter a 6-character venue code, browse the menu, place an order, and check current order status.
 
 **Roles supported:** Owner, Manager, Admin (business sign-in), and Waiter, Bartender, Kitchen, Housekeeper, Receptionist (staff PIN sign-in).
 
@@ -98,18 +98,20 @@ docs/             audit, screenshots, and dev notes
 - [`docs/HOSTPRO_MEGA_AUDIT.md`](docs/HOSTPRO_MEGA_AUDIT.md) — full database, API, UI, and auth reference
 - [`docs/dev-notes/`](docs/dev-notes) — notes on multi-tenancy and fetch fixes
 
-## Known production gaps
+## Production status and remaining work
 
-Before treating this as production-ready, address the following:
+The current codebase includes PostgreSQL-backed atomic rate limiting, hashed session tokens, scrypt password/PIN hashing, tenant-scoped API access, multi-venue membership, reservation-overlap protection, short-stay iCal calendar exchange, and GitHub Actions quality gates.
 
-1. Use a shared rate limiter (Redis or equivalent) instead of in-memory limits.
-2. Add request validation across all API routes, not just auth and onboarding.
-3. Add automated tests for authentication, permissions, orders, inventory, and reservations.
-4. Complete real-time wiring for order tracking and kitchen display.
-5. Move images and uploads out of the database and into object storage.
-6. Add audit logging, pagination, and stronger tenant-isolation tests.
-7. Implement payments, receipts, and notifications with secure provider integration.
-8. Set up CI/CD, staging, backups, monitoring, and a rollback plan.
+Remaining production work should be tracked against the live deployment rather than this README alone:
+
+1. Verify short-stay encryption and scheduled-sync configuration in the production environment before enabling channel feeds.
+2. Finish and verify real-time order and kitchen updates; customer tracking should not be described as instantaneous until that path is proven.
+3. Complete provider-backed payment, receipt, and notification integrations where required by each operator.
+4. Confirm object-storage handling for all media and uploads, with access controls and lifecycle policies.
+5. Establish and rehearse database backups, restore procedures, monitoring, and rollback.
+6. Continue expanding API validation, permission tests, and audit logging across operational modules.
+
+The file docs/HOSTPRO_MEGA_AUDIT.md is a historical architecture snapshot and may lag the current implementation. Source code, Prisma migrations, and CI results are authoritative.
 
 ## Security
 
