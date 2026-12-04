@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return NextResponse.json({ error: 'Date must use YYYY-MM-DD format' }, { status: 400 })
       }
+      // RoomReservation checkIn/checkOut are date-only form values stored at UTC midnight.
+      // `date` is already the business-local calendar label, so compare that label to UTC date bounds.
       let bounds: { start: Date; end: Date }
       try {
         bounds = getBusinessDayBoundsForDate(date, 'UTC')
