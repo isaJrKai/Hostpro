@@ -13,6 +13,14 @@ const ROLE_ALLOWED_PAGES: Record<WorkspaceRole, Page[]> = {
   KITCHEN: ['kitchen-display', 'menu', 'inventory'],
   HOUSEKEEPING: ['rooms', 'housekeeping'],
   RECEPTIONIST: ['rooms', 'short-stays', 'reservations', 'billing', 'housekeeping'],
+  ADMIN: [
+    'dashboard', 'pos', 'tables', 'kitchen-display', 'menu',
+    'rooms', 'short-stays', 'reservations', 'housekeeping',
+    'staff', 'billing', 'inventory',
+    'reports', 'leaderboard', 'feedback',
+    'promotions', 'events', 'loyalty', 'flash-sale', 'delivery', 'ad-platform',
+    'customer-display',
+  ],
   MANAGER: [
     'dashboard', 'pos', 'tables', 'kitchen-display', 'menu',
     'rooms', 'short-stays', 'reservations', 'housekeeping',
@@ -39,6 +47,7 @@ export const ROLE_HOME_PAGE: Record<WorkspaceRole, Page> = {
   KITCHEN: 'kitchen-display',
   HOUSEKEEPING: 'housekeeping',
   RECEPTIONIST: 'reservations',
+  ADMIN: 'dashboard',
   MANAGER: 'dashboard',
   OWNER: 'dashboard',
 }
@@ -50,6 +59,7 @@ export const ROLE_WORKSPACE_LABEL: Record<WorkspaceRole, string> = {
   KITCHEN: 'Kitchen',
   HOUSEKEEPING: 'Housekeeping',
   RECEPTIONIST: 'Front Desk',
+  ADMIN: 'Administrator Workspace',
   MANAGER: 'Operations Hub',
   OWNER: 'Business Overview',
 }
