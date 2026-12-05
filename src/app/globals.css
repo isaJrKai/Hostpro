@@ -133,7 +133,8 @@
     font-family: var(--font-source-sans), Arial, sans-serif;
   }
   h1, h2, h3 {
-    font-family: var(--font-source-sans), Arial, sans-serif;\n    font-weight: 600;
+    font-family: var(--font-source-sans), Arial, sans-serif;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
   .safe-area-bottom {
