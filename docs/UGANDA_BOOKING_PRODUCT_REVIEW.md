@@ -38,6 +38,19 @@ The public booking endpoint uses request limits, validates Uganda-local booking 
 - Aligned the QR guest menu's palette with the HostPro green/neutral system and removed the non-functional service-request control rather than suggesting an action that does not reach staff.
 - Clarified the external booking URL as optional and secondary to HostPro's native hotel booking.
 
+## Broader front-end review
+
+The review also covered the business entry, onboarding, workspace navigation, mobile workspace shell, dashboard, room management and reservations. The current operator application is already connected to the correct business operations, but its presentation has accumulated different generations of component styling.
+
+The first shared correction is the typography and core neutral/green token system. The remaining operator-side design work should be done by workflow rather than by blindly replacing every colour or card:
+- **Reservations and rooms:** standardise status labels, table density, filters, room occupancy states and the booking detail/action hierarchy.
+- **Dashboard:** make operational exceptions, arrivals/departures, occupancy and revenue more legible; reduce competing status colours and decorative KPI treatment.
+- **Navigation and mobile:** keep role-based access and the existing workspace routing, while tightening active navigation, page titles and mobile task switching.
+- **Onboarding and property setup:** lead providers through the data required to become bookable—public profile, property details, room types, live inventory, rates, policies and photography—and show the publication readiness state.
+- **Other modules:** POS, menu, billing, housekeeping, kitchen and reports need their own role-specific review; they are not claimed as comprehensively redesigned in this booking tranche.
+
+This is a deliberately sequenced review: first make the public marketplace able to convert a search into a real reservation; then refine the operator journeys that fulfil, support and monetise that reservation.
+
 ## Commercial and operational limits still to solve
 
 This is a **stays-first booking foundation**, not yet the complete Uganda hospitality marketplace.
