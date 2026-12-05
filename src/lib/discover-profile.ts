@@ -2,7 +2,7 @@ import { z } from 'zod/v4'
 const optionalText=z.preprocess(v=>typeof v==='string'&&v.trim()===''?null:v,z.string().trim().max(500).nullable().optional())
 const optionalHttpsUrl=z.preprocess(v=>typeof v==='string'&&v.trim()===''?null:v,z.string().trim().url().max(500).refine(v=>{try{return new URL(v).protocol==='https:'}catch{return false}},'Use a secure HTTPS URL.').nullable().optional())
 const httpsUrlArray=z.array(z.string().trim().url().max(500).refine(v=>{try{return new URL(v).protocol==='https:'}catch{return false}},'Gallery images must use HTTPS.')).max(8).default([])
-const tagList=z.array(z.string().trim().min(1).max(60)).max(12).default([]).transform(values=>[...new Map(values.map(v=>[v.toLocaleLowerCase(),v])).values()])
+const tagList=z.array(z.string().trim().min(1).max(60)).max(12).default([]).transform(values=>values.filter((value,index)=>values.findIndex(candidate=>candidate.toLocaleLowerCase()===value.toLocaleLowerCase())===index))
 export const discoverProfileInputSchema=z.object({
  headline:z.string().trim().max(120).default(''),description:z.string().trim().max(2000).default(''),
  city:z.string().trim().max(100).default(''),region:optionalText,country:z.string().trim().min(2).max(80).default('Uganda'),
