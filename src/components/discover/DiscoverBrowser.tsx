@@ -84,22 +84,23 @@ type BookingResponse = {
 
 const DESTINATIONS = ['Kampala', 'Entebbe', 'Jinja', 'Fort Portal', 'Mbarara', 'Mbale', 'Gulu', 'Arua']
 
-function dateAfter(value: string, offset: number): string {
-  const date = new Date(value + 'T12:00:00')
-  date.setDate(date.getDate() + offset)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return year + '-' + month + '-' + day
+function dateOffset(offset: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (key: string) => parts.find((item) => item.type === key)?.value ?? ''
+  const date = new Date(part('year') + '-' + part('month') + '-' + part('day') + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
 }
 
-function dateOffset(offset: number): string {
-  const date = new Date()
-  date.setDate(date.getDate() + offset)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return year + '-' + month + '-' + day
+function dateAfter(value: string, offset: number): string {
+  const date = new Date(value + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
 }
 
 function formatDate(value: string): string {
