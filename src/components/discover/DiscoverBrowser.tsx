@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   ArrowRight,
   BedDouble,
@@ -315,7 +316,7 @@ export function DiscoverBrowser() {
       <header className="border-b border-[#DCE3DE] bg-white">
         <div className="mx-auto flex min-h-[76px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
           <Link href="/" aria-label="HostPro home" className="flex shrink-0 items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#174C3D] text-[15px] font-bold text-white">H</span>
+            <Image src="/logo.svg" alt="" width={36} height={36} className="rounded-lg" priority />
             <span className="text-[22px] font-bold tracking-[-0.055em] text-[#20332B]">HostPro</span>
             <span className="hidden border-l border-[#DCE3DE] pl-3 text-sm font-medium text-[#627269] sm:inline">Stays</span>
           </Link>
