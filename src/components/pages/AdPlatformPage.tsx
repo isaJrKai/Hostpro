@@ -587,7 +587,7 @@ export default function AdPlatformPage() {
                           variant={ad.active ? 'default' : 'secondary'}
                           className={`text-[10px] ${
                             ad.active
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-primary text-primary-foreground'
                               : 'bg-gray-500 text-white'
                           }`}
                         >
