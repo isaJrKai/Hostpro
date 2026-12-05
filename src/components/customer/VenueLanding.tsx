@@ -14,7 +14,6 @@ import {
   Sparkles,
   Bell,
   MapPin,
-  ChevronRight,
   Plus,
 } from 'lucide-react'
 import { toast } from 'sonner'
