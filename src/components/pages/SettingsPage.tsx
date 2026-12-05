@@ -302,7 +302,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <Link href="/discover/manage" className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground sm:w-auto">
+          <Link href="/business/public-listing" className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground sm:w-auto">
             <Globe2 className="h-4 w-4" /> Public listing
           </Link>
           <Button onClick={handleSave} disabled={!isDirty || saveMutation.isPending} className="w-full sm:w-auto">
