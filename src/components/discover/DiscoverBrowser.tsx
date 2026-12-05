@@ -10,8 +10,6 @@ import {
   CheckCircle2,
   ChevronDown,
   MapPin,
-  Minus,
-  Plus,
   Search,
   ShieldCheck,
   Users,
@@ -86,7 +84,7 @@ type BookingResponse = {
 
 const DESTINATIONS = ['Kampala', 'Entebbe', 'Jinja', 'Fort Portal', 'Mbarara', 'Mbale', 'Gulu', 'Arua']
 
-function dateOffset(offset: number): string {
+function dateAfter(value: string, offset: number): string {\n  const date = new Date(value + 'T12:00:00')\n  date.setDate(date.getDate() + offset)\n  const year = date.getFullYear()\n  const month = String(date.getMonth() + 1).padStart(2, '0')\n  const day = String(date.getDate()).padStart(2, '0')\n  return year + '-' + month + '-' + day\n}\n\nfunction dateOffset(offset: number): string {
   const date = new Date()
   date.setDate(date.getDate() + offset)
   const year = date.getFullYear()
@@ -344,7 +342,7 @@ export function DiscoverBrowser() {
 
             <label className="flex min-w-0 flex-col justify-center border-t border-[#E3E8E4] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
               <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#4C5D53]"><CalendarDays className="h-4 w-4 text-[#47735D]" /> Check-in</span>
-              <input type="date" value={checkIn} min={today} onChange={(event) => { setCheckIn(event.target.value); if (event.target.value >= checkOut) setCheckOut(dateOffset(2)) }} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#24332B] outline-none" required />
+              <input type="date" value={checkIn} min={today} onChange={(event) => { setCheckIn(event.target.value); if (event.target.value >= checkOut) setCheckOut(dateAfter(event.target.value, 1)) }} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#24332B] outline-none" required />
             </label>
 
             <label className="flex min-w-0 flex-col justify-center border-t border-[#E3E8E4] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
