@@ -101,7 +101,7 @@ export function DiscoverBrowser() {
       <section className="mx-auto max-w-[1320px] px-6 pb-12 pt-14 sm:px-10 sm:pb-16 sm:pt-20">
         <p className="mb-7 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-hospitality-copper">
           <span className="h-px w-8 bg-hospitality-copper" />
-          The HostPro guide
+          Discover venues
         </p>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,.75fr)] lg:items-end lg:gap-16">
@@ -111,9 +111,9 @@ export function DiscoverBrowser() {
             eat <em className="font-normal text-primary">and gather.</em>
           </h1>
           <div className="max-w-md border-l border-hospitality-copper/60 pb-1 pl-6 lg:mb-2">
-            <p className="font-serif text-[22px] leading-snug text-foreground">Good hospitality is personal.</p>
+            <p className="font-serif text-[22px] leading-snug text-foreground">Hotels, restaurants and bars</p>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Discover independent hotels, restaurants and bars, with the useful details shared by the people who run them. Then make contact directly.
+              Browse local venues, check their details and contact each team directly.
             </p>
           </div>
         </div>
@@ -154,8 +154,8 @@ export function DiscoverBrowser() {
       <section className="mx-auto max-w-[1320px] px-6 pb-24 sm:px-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">The collection</p>
-            <h2 className="mt-2 font-serif text-3xl tracking-[-0.035em] sm:text-[38px]">Recently added</h2>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Directory</p>
+            <h2 className="mt-2 font-serif text-3xl tracking-[-0.035em] sm:text-[38px]">Venues</h2>
           </div>
           <p className="text-xs tracking-wide text-muted-foreground" aria-live="polite">{loading ? 'Updating the guide' : (result?.total ?? 0) + ' ' + (result?.total === 1 ? 'place' : 'places')}</p>
         </div>
@@ -170,27 +170,27 @@ export function DiscoverBrowser() {
         {loading && !result && (
           <div className="flex items-center gap-4 border-y border-foreground/15 py-8 text-sm text-muted-foreground">
             <span className="h-px w-12 animate-pulse bg-hospitality-copper" />
-            Gathering the guide…
+            Loading venues…
           </div>
         )}
 
         {!loading && !error && result?.items.length === 0 && (
           <div className="grid gap-8 border-y border-foreground/20 py-12 sm:py-16 md:grid-cols-[minmax(0,1.15fr)_minmax(240px,.85fr)] md:gap-16">
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">A new collection</p>
-              <h3 className="mt-4 max-w-xl font-serif text-4xl leading-[1.08] tracking-[-0.04em] sm:text-5xl">The guide starts with the places themselves.</h3>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Venue directory</p>
+              <h3 className="mt-4 max-w-xl font-serif text-4xl leading-[1.08] tracking-[-0.04em] sm:text-5xl">No public listings yet.</h3>
               <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground">
-                No venues have published a profile here yet. As they do, this is where you’ll find their atmosphere, practical details and direct ways to get in touch.
+                When a venue publishes its profile, it will appear here with its photos, location and contact details.
               </p>
             </div>
             <div className="flex flex-col justify-between border-l border-hospitality-copper/50 pl-6 md:py-1">
               <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">For hotels, restaurants & bars</p>
-                <p className="mt-3 font-serif text-2xl leading-snug">Put your place on the map.</p>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Create a public profile so guests can find you and contact your team.</p>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">For venue owners</p>
+                <p className="mt-3 font-serif text-2xl leading-snug">Add your venue.</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Publish a profile so guests can find and contact your team.</p>
               </div>
               <Link href="/discover/manage" className="mt-8 inline-flex w-fit items-center gap-2 border-b border-primary pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary hover:border-hospitality-copper hover:text-hospitality-copper">
-                List your venue
+                Manage your listing
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
             </div>
@@ -240,7 +240,7 @@ export function DiscoverBrowser() {
           <div className="flex items-center gap-4">
             <span className="font-serif text-xl tracking-[-0.06em]">hostpro</span>
             <span className="h-4 w-px bg-foreground/20" />
-            <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground">The hospitality guide</span>
+            <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground">Hospitality directory</span>
           </div>
           <Link href="/discover/manage" className="inline-flex w-fit items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary hover:text-hospitality-copper">
             List your venue
