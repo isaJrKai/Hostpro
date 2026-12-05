@@ -52,9 +52,9 @@ function typeLabel(type: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const profile = await getProfile(slug)
-  if (!profile) return { title: 'Venue not found | HostPro Discover' }
+  if (!profile) return { title: 'Venue not found | HostPro Stays' }
   return {
-    title: profile.business.name + ' | HostPro Discover',
+    title: profile.business.name + (profile.business.type.includes('HOTEL') ? ' | HostPro Stays' : ' | HostPro'),
     description: profile.description.slice(0, 155),
     openGraph: {
       title: profile.business.name,
@@ -191,8 +191,8 @@ export default async function DiscoverVenuePage({ params, searchParams }: Props)
             {primaryHref && (
               <a
                 href={primaryHref}
-                target={profile.bookingUrl ? '_blank' : undefined}
-                rel={profile.bookingUrl ? 'noopener noreferrer' : undefined}
+                target={!isHotel && profile.bookingUrl ? '_blank' : undefined}
+                rel={!isHotel && profile.bookingUrl ? 'noopener noreferrer' : undefined}
                 className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-3 bg-primary px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 {primaryLabel}
@@ -204,21 +204,10 @@ export default async function DiscoverVenuePage({ params, searchParams }: Props)
               <p className="mt-3 text-xs leading-5 text-muted-foreground">Pay the property directly. Online payment is not enabled for this reservation yet.</p>
             )}
 
-            {isHotel && (
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">Pay the property directly. Online payment is not enabled for this reservation yet.</p>
-            )}
-
             {profile.contactPhone && (
               <a href={'tel:' + profile.contactPhone.replace(/[^+\d]/g, '')} className="mt-5 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
                 <Phone className="h-4 w-4 text-hospitality-copper" />
                 {profile.contactPhone}
-              </a>
-            )}
-
-            {profile.bookingUrl && isHotel && (
-              <a href={profile.bookingUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
-                <Globe2 className="h-4 w-4 text-hospitality-copper" />
-                Visit the property’s other booking site
               </a>
             )}
 
