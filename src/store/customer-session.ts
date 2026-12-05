@@ -73,7 +73,25 @@ export const useCustomerSession = create<CustomerSessionStore>()(
     (set, get) => ({
       ...initialState,
 
-      setVenue: (venue) => set({ venue, step: 'landing' }),
+      setVenue: (venue) => {
+        const previous = get().venue
+        if (previous?.code !== venue.code) {
+          const interval = get().orderPollInterval
+          if (interval) clearInterval(interval)
+          set({
+            venue,
+            step: 'landing',
+            cart: [],
+            tableId: null,
+            tableName: null,
+            currentOrder: null,
+            orderPollInterval: null,
+            selectedItem: null,
+          })
+          return
+        }
+        set({ venue, step: 'landing' })
+      },
 
       setStep: (step) => set({ step }),
 

@@ -14,7 +14,7 @@ const labelFor = (type:string) => type.includes('HOTEL') ? (type.includes('RESTA
 
 export function DiscoverBrowser(){
   const [q,setQ]=useState(''); const [city,setCity]=useState(''); const [type,setType]=useState(''); const [page,setPage]=useState(1)
-  const [result,setResult]=useState<Result|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('')
+  const [result,setResult]=useState<Result|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [retry,setRetry]=useState(0)
   useEffect(()=>{
     const controller=new AbortController()
     const timer=window.setTimeout(async()=>{
@@ -30,7 +30,7 @@ export function DiscoverBrowser(){
       finally{if(!controller.signal.aborted) setLoading(false)}
     },220)
     return ()=>{window.clearTimeout(timer);controller.abort()}
-  },[q,city,type,page])
+  },[q,city,type,page,retry])
   const clear=()=>{setQ('');setCity('');setType('');setPage(1)}
   return <main className="min-h-screen bg-background">
     <header className="border-b border-border"><div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
@@ -52,7 +52,7 @@ export function DiscoverBrowser(){
     </section>
     <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
       <div className="mb-5 flex items-end justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">The collection</p><h2 className="mt-1 text-2xl font-semibold">Places to explore</h2></div><p className="text-sm tabular-nums text-muted-foreground">{loading?'Searching…':`${result?.total??0} places`}</p></div>
-      {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive">{error}<button type="button" onClick={()=>setPage(p=>p)} className="ml-3 underline">Retry</button></div>}
+      {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive">{error}<button type="button" onClick={()=>setRetry(v=>v+1)} className="ml-3 underline">Retry</button></div>}
       {loading&&!result&&<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2,3,4,5].map(n=><div key={n} className="overflow-hidden rounded-2xl border border-border bg-card"><div className="aspect-[5/3] animate-pulse bg-muted"/><div className="space-y-3 p-5"><div className="h-3 w-24 animate-pulse rounded bg-muted"/><div className="h-5 w-3/4 animate-pulse rounded bg-muted"/><div className="h-3 w-full animate-pulse rounded bg-muted"/></div></div>)}</div>}
       {!loading&&!error&&result?.items.length===0&&<div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"><Building2 className="mx-auto h-9 w-9 text-muted-foreground/60"/><h3 className="mt-4 text-lg font-semibold">No published places yet</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Try another search or check back as more local venues complete their public profiles.</p></div>}
       {result&&result.items.length>0&&<div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">{result.items.map(item=><Link key={item.slug} href={`/discover/${encodeURIComponent(item.slug)}`} className="group overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
