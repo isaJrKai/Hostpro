@@ -4,7 +4,10 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, MapPin, Phone, Globe2 } from 'lucide-react'
 import { db } from '@/lib/db'
 
-type Props = {\n  params: Promise<{ slug: string }>\n  searchParams?: Promise<{ checkIn?: string; checkOut?: string; adults?: string; children?: string; rooms?: string }>\n}
+type Props = {
+  params: Promise<{ slug: string }>
+  searchParams?: Promise<{ checkIn?: string; checkOut?: string; adults?: string; children?: string; rooms?: string }>
+}
 
 async function getProfile(slug: string) {
   return db.discoverProfile.findFirst({
