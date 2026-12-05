@@ -74,7 +74,7 @@ export default async function DiscoverVenuePage({ params, searchParams }: Props)
   const checkIn = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkIn || '') ? requested.checkIn! : dateOffset(1)
   const checkOut = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkOut || '') && requested.checkOut! > checkIn
     ? requested.checkOut!
-    : dateOffset(2)
+    : dateAfter(checkIn, 1)
   const adults = Math.max(1, Math.min(20, Number.parseInt(requested.adults || '2', 10) || 2))
   const children = Math.max(0, Math.min(20, Number.parseInt(requested.children || '0', 10) || 0))
   const rooms = Math.max(1, Math.min(6, Number.parseInt(requested.rooms || '1', 10) || 1))
