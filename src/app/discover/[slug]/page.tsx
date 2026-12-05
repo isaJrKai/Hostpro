@@ -49,8 +49,8 @@ export default async function DiscoverVenuePage({ params }: Props) {
   if (!profile) notFound()
 
   const menuHref = profile.business.venueCode
-    ? '/?c=1&venue=' + encodeURIComponent(profile.business.venueCode)
-    : '/?c=1'
+    ? '/guest?venue=' + encodeURIComponent(profile.business.venueCode)
+    : '/guest'
   const primaryHref = profile.bookingUrl || (
     profile.business.type.includes('HOTEL')
       ? profile.contactPhone ? 'tel:' + profile.contactPhone.replace(/[^+\d]/g, '') : null
@@ -67,7 +67,7 @@ export default async function DiscoverVenuePage({ params }: Props) {
     <main className="min-h-screen bg-background">
       <header className="border-b border-foreground/15">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
-          <Link href="/discover" className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground transition-colors hover:text-primary">
+          <Link href="/" className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground transition-colors hover:text-primary">
             <ArrowLeft className="h-4 w-4" />
             Back to the guide
           </Link>
@@ -184,8 +184,8 @@ export default async function DiscoverVenuePage({ params }: Props) {
 
       <footer className="border-t border-foreground/20">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-8 sm:px-10">
-          <Link href="/discover" className="font-serif text-xl tracking-[-0.06em]">hostpro</Link>
-          <Link href="/discover" className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary hover:text-hospitality-copper">
+          <Link href="/" className="font-serif text-xl tracking-[-0.06em]">hostpro</Link>
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary hover:text-hospitality-copper">
             Explore more places
             <ArrowUpRight className="h-4 w-4" />
           </Link>
