@@ -38,7 +38,7 @@ const CATEGORIES = [
 ]
 
 export function VenueLanding() {
-  const { venue, setStep, addToCart, reset } = useCustomerSession()
+  const { venue, addToCart, reset } = useCustomerSession()
   const { format } = useCurrency()
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
 
