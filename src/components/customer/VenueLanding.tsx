@@ -68,33 +68,33 @@ export function VenueLanding() {
   if (!venue) return null
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col pb-20">
-      {/* Yellow Header */}
-      <header className="sticky top-0 z-20 bg-amber-500">
+    <div className="min-h-screen bg-[#F7F8F6] flex flex-col pb-20">
+      {/* Guest menu header */}
+      <header className="sticky top-0 z-20 bg-[#174C3D]">
         <div className="flex items-center h-14 px-4 max-w-lg mx-auto w-full">
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 -ml-2 text-white hover:bg-amber-600"
+            className="h-10 w-10 -ml-2 text-white hover:bg-[#123D31]"
             onClick={reset}
           >
             <ArrowLeft className="h-5 w-5" />
             <span className="sr-only">Back</span>
           </Button>
-          <h1 className="text-lg font-bold text-red-700 ml-2 truncate">{venue.name}</h1>
+          <h1 className="text-lg font-bold text-white ml-2 truncate">{venue.name}</h1>
         </div>
       </header>
 
       <main className="flex-1 max-w-lg mx-auto w-full">
         {/* Greeting */}
-        <div className="bg-amber-500 px-4 pb-6 pt-2">
+        <div className="bg-[#174C3D] px-4 pb-6 pt-2">
           <p className="text-white/90 text-sm">Welcome to</p>
           <h2 className="text-2xl font-bold text-white">{venue.name}</h2>
         </div>
 
         {/* Category horizontal scroll */}
         <div className="px-4 -mt-4">
-          <div className="bg-white rounded-2xl shadow-sm p-3">
+          <div className="bg-white rounded-lg  p-3">
             <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
               <button
                 onClick={() => setActiveCategory(null)}
@@ -105,13 +105,13 @@ export function VenueLanding() {
                 <div
                   className={`h-12 w-12 rounded-full flex items-center justify-center transition-colors ${
                     !activeCategory
-                      ? 'bg-red-500 text-white'
-                      : 'bg-amber-50 text-red-500'
+                      ? 'bg-[#174C3D] text-white'
+                      : 'bg-[#EAF1EC] text-[#245B45]'
                   }`}
                 >
                   <UtensilsCrossed className="h-5 w-5" />
                 </div>
-                <span className="text-[11px] font-medium text-gray-700">All</span>
+                <span className="text-[11px] font-medium text-[#53645A]">All</span>
               </button>
               {CATEGORIES.map((cat) => (
                 <button
@@ -126,13 +126,13 @@ export function VenueLanding() {
                   <div
                     className={`h-12 w-12 rounded-full flex items-center justify-center transition-colors ${
                       activeCategory === cat.type
-                        ? 'bg-red-500 text-white'
-                        : 'bg-amber-50 text-red-500'
+                        ? 'bg-[#174C3D] text-white'
+                        : 'bg-[#EAF1EC] text-[#245B45]'
                     }`}
                   >
                     <cat.icon className="h-5 w-5" />
                   </div>
-                  <span className="text-[11px] font-medium text-gray-700">
+                  <span className="text-[11px] font-medium text-[#53645A]">
                     {cat.label}
                   </span>
                 </button>
@@ -143,7 +143,7 @@ export function VenueLanding() {
 
         {/* Full menu or selected category */}
         <div className="mt-6 px-4 pb-4">
-          <h3 className="text-base font-bold text-gray-800 mb-3">
+          <h3 className="text-base font-bold text-[#293B31] mb-3">
             {activeCategory
               ? CATEGORIES.find((c) => c.type === activeCategory)?.label ?? 'Items'
               : 'Menu'}
@@ -152,7 +152,7 @@ export function VenueLanding() {
           {isLoading ? (
             <div className="grid grid-cols-2 gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl overflow-hidden shadow-sm">
+                <div key={i} className="bg-white rounded-lg overflow-hidden ">
                   <Skeleton className="h-28 w-full" />
                   <div className="p-3 space-y-2">
                     <Skeleton className="h-4 w-3/4" />
@@ -163,17 +163,17 @@ export function VenueLanding() {
             </div>
           ) : displayItems.length === 0 ? (
             <div className="text-center py-12">
-              <UtensilsCrossed className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-400">No items available</p>
+              <UtensilsCrossed className="h-12 w-12 text-[#AAB5AD] mx-auto mb-3" />
+              <p className="text-[#839087]">No items available</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {displayItems.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100"
+                  className="bg-white rounded-lg overflow-hidden  border border-[#E1E7E2]"
                 >
-                  <div className="relative h-28 bg-gray-100">
+                  <div className="relative h-28 bg-[#EDF1EE]">
                     {item.image ? (
                       <img
                         src={item.image}
@@ -181,12 +181,12 @@ export function VenueLanding() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="h-full w-full flex items-center justify-center bg-amber-50">
-                        <UtensilsCrossed className="h-8 w-8 text-amber-300" />
+                      <div className="h-full w-full flex items-center justify-center bg-[#EAF1EC]">
+                        <UtensilsCrossed className="h-8 w-8 text-[#9CB8A5]" />
                       </div>
                     )}
                     {item.prepTime > 0 && (
-                      <span className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-0.5 text-[10px] font-medium text-[#627268]">
                         {item.prepTime}m
                       </span>
                     )}
@@ -200,19 +200,19 @@ export function VenueLanding() {
                         })
                         toast.success(`${item.name} added`)
                       }}
-                      className="absolute top-2 right-2 h-8 w-8 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md hover:bg-red-600 transition-colors cursor-pointer"
+                      className="absolute top-2 right-2 h-8 w-8 rounded-full bg-[#174C3D] text-white flex items-center justify-center shadow-md hover:bg-[#123D31] transition-colors cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>
                   <div className="p-3">
-                    <p className="text-sm font-semibold text-gray-800 truncate">{item.name}</p>
+                    <p className="text-sm font-semibold text-[#293B31] truncate">{item.name}</p>
                     {item.description && (
-                      <p className="text-xs text-gray-400 line-clamp-2 mt-0.5 leading-relaxed">
+                      <p className="text-xs text-[#839087] line-clamp-2 mt-0.5 leading-relaxed">
                         {item.description}
                       </p>
                     )}
-                    <p className="text-sm font-bold text-red-500 mt-1.5">
+                    <p className="text-sm font-bold text-[#245B45] mt-1.5">
                       {format(item.price)}
                     </p>
                   </div>
@@ -233,15 +233,15 @@ export function VenueLanding() {
                 toast.info('Ask your server for directions.')
               }
             }}
-            className="w-full h-12 rounded-2xl border-amber-200 text-amber-700 font-medium justify-start gap-3 cursor-pointer"
+            className="w-full h-12 rounded-lg border-[#CDD8D0] text-[#28553F] font-medium justify-start gap-3 cursor-pointer"
           >
             <MapPin className="h-5 w-5" />
             Table Info
           </Button>
           <Button
             variant="outline"
-            onClick={() => toast.success('Service requested! Someone will be with you shortly.')}
-            className="w-full h-12 rounded-2xl border-amber-200 text-amber-700 font-medium justify-start gap-3 cursor-pointer"
+            onClick={() => toast.info('Please ask a member of the team for assistance.')}
+            className="w-full h-12 rounded-lg border-[#CDD8D0] text-[#28553F] font-medium justify-start gap-3 cursor-pointer"
           >
             <Bell className="h-5 w-5" />
             Request Service
