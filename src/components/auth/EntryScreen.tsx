@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { Building2, UserCheck, Smartphone, Compass } from 'lucide-react'
+import { Building2, UserCheck, Compass } from 'lucide-react'
 
 interface EntryScreenProps {
-  onSelectIdentity: (identity: 'business-signin' | 'business-register' | 'staff' | 'customer') => void
+  onSelectIdentity: (identity: 'business-signin' | 'business-register' | 'staff') => void
 }
 
 export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
@@ -25,8 +25,8 @@ export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
           Hospitality Operating System
         </p>
 
-        <Link href="/discover" className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary">
-          <Compass className="h-4 w-4" /> Explore hotels, restaurants and bars <span aria-hidden="true">↗</span>
+        <Link href="/" className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary">
+          <Compass className="h-4 w-4" /> View guest experience <span aria-hidden="true">↗</span>
         </Link>
 
         {/* Three identity cards */}
@@ -67,19 +67,7 @@ export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
             }
           />
 
-          <IdentityCard
-            icon={<Smartphone className="h-5 w-5" strokeWidth={1.5} />}
-            title="Customer"
-            description="Browse menus, order, reserve and pay"
-            actions={
-              <button
-                onClick={() => onSelectIdentity('customer')}
-                className="w-full h-11 mt-4 rounded-lg border border-border text-sm font-medium transition-colors hover:bg-accent"
-              >
-                Continue
-              </button>
-            }
-          />
+
         </div>
       </div>
 
