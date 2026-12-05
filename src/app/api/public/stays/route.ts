@@ -199,7 +199,7 @@ export async function GET(request: NextRequest) {
       }>()
       for (const room of profile.business.rooms) {
         const type = room.type
-        if (type.maxGuests * input.rooms < guestCount) continue
+        if (type.maxGuests * input.rooms < guestCount || Number(type.basePrice) <= 0) continue
         const existing = grouped.get(type.id)
         if (existing) {
           existing.availableRooms += 1
@@ -362,7 +362,7 @@ export async function POST(request: NextRequest) {
 
       if (allocated.length !== input.rooms) return null
 
-      const created = []
+      const created: { reference: string; checkIn: Date; checkOut: Date; totalAmount: number }[] = []
       for (let index = 0; index < allocated.length; index += 1) {
         const adultsForRoom = Math.floor(input.adults / input.rooms) + (index < input.adults % input.rooms ? 1 : 0)
         const childrenForRoom = Math.floor(input.children / input.rooms) + (index < input.children % input.rooms ? 1 : 0)
