@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react'
 import { useTheme } from 'next-themes'
+import Link from 'next/link'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
@@ -19,6 +20,7 @@ import {
   Trash2,
   AlertTriangle,
   ImageIcon,
+  Globe2,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -299,14 +301,15 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <Button
-          onClick={handleSave}
-          disabled={!isDirty || saveMutation.isPending}
-          className="mt-4 w-full sm:mt-0 sm:w-auto"
-        >
-          <Save className="mr-2 h-4 w-4" />
-          {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href="/discover/manage" className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground sm:w-auto">
+            <Globe2 className="h-4 w-4" /> Public listing
+          </Link>
+          <Button onClick={handleSave} disabled={!isDirty || saveMutation.isPending} className="w-full sm:w-auto">
+            <Save className="mr-2 h-4 w-4" />
+            {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </div>
       </motion.div>
 
       {isDirty && (

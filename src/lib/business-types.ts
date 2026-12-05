@@ -143,6 +143,7 @@ export const CURRENCY_OPTIONS = [
 ] as const
 
 export const TIMEZONE_OPTIONS = [
+  { value: 'Africa/Kampala', label: 'Uganda Time (EAT)' },
   { value: 'UTC', label: 'UTC' },
   { value: 'Africa/Nairobi', label: 'East Africa Time (EAT)' },
   { value: 'Africa/Lagos', label: 'West Africa Time (WAT)' },
