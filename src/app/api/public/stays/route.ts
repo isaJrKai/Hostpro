@@ -14,8 +14,8 @@ const DAY_MS = 86_400_000
 
 const searchSchema = z.object({
   city: z.string().trim().max(80).default(''),
-  checkIn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-  checkOut: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   adults: z.coerce.number().int().min(1).max(20).default(2),
   children: z.coerce.number().int().min(0).max(20).default(0),
   rooms: z.coerce.number().int().min(1).max(6).default(1),
@@ -24,14 +24,14 @@ const searchSchema = z.object({
 const bookingSchema = z.object({
   slug: z.string().trim().min(1).max(120),
   roomTypeId: z.string().min(1).max(64),
-  checkIn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-  checkOut: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   adults: z.number().int().min(1).max(20),
   children: z.number().int().min(0).max(20),
   rooms: z.number().int().min(1).max(6).default(1),
   guestName: z.string().trim().min(2).max(120),
   guestPhone: z.string().trim().min(7).max(30).refine(
-    (value) => value.replace(/\\D/g, '').length >= 7,
+    (value) => value.replace(/\D/g, '').length >= 7,
     'Enter a valid phone number.'
   ),
   guestEmail: z.union([z.string().trim().email().max(200), z.literal('')]).optional(),
@@ -39,7 +39,7 @@ const bookingSchema = z.object({
 }).strict()
 
 function parseDateOnly(value: string): Date | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const date = new Date(value + 'T00:00:00.000Z')
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
     ? date
