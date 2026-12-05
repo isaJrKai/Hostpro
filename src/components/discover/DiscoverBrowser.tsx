@@ -429,7 +429,7 @@ export function DiscoverBrowser() {
                 <h2 className="mt-1 text-[25px] font-bold tracking-[-0.03em] text-[#30272A]">{loading ? 'Checking room availability' : results?.total ? results.total + ' properties available' : 'No available properties found'}</h2>
                 <p className="mt-2 text-sm text-[#71666A]">{city.trim() || 'All Uganda'} · {formatDate(checkIn)} – {formatDate(checkOut)} · {nights} night{nights === 1 ? '' : 's'} · {guestSummary}</p>
               </div>
-              <button type="button" onClick={() => document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="inline-flex min-h-10 items-center gap-2 self-start rounded-md border border-[#CBD7CF] px-3 text-sm font-semibold text-[#67283B] hover:bg-[#F1F6F2] sm:self-auto">
+              <button type="button" onClick={() => document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="inline-flex min-h-10 items-center gap-2 self-start rounded-md border border-[#E3D8D2] px-3 text-sm font-semibold text-[#67283B] hover:bg-[#F2E8E9] sm:self-auto">
                 Edit search <ChevronDown className="h-4 w-4 rotate-180" />
               </button>
             </div>
