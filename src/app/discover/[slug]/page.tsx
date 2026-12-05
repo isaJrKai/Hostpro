@@ -31,6 +31,12 @@ function dateOffset(offset: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+function dateAfter(value: string, days: number): string {
+  const date = new Date(value + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 function typeLabel(type: string) {
   if (type === 'HOTEL_RESTAURANT_BAR') return 'Hotel · Restaurant · Bar'
   if (type === 'HOTEL_RESTAURANT') return 'Hotel · Restaurant'
@@ -62,8 +68,8 @@ export default async function DiscoverVenuePage({ params, searchParams }: Props)
   const profile = await getProfile(slug)
   if (!profile) notFound()
 
-  const checkIn = /^\\d{4}-\\d{2}-\\d{2}$/.test(requested.checkIn || '') ? requested.checkIn! : dateOffset(1)
-  const checkOut = /^\\d{4}-\\d{2}-\\d{2}$/.test(requested.checkOut || '') && requested.checkOut! > checkIn
+  const checkIn = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkIn || '') ? requested.checkIn! : dateOffset(1)
+  const checkOut = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkOut || '') && requested.checkOut! > checkIn
     ? requested.checkOut!
     : dateOffset(2)
   const adults = Math.max(1, Math.min(20, Number.parseInt(requested.adults || '2', 10) || 2))
