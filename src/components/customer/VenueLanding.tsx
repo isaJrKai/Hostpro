@@ -12,7 +12,6 @@ import {
   Wine,
   CakeSlice,
   Sparkles,
-  Bell,
   MapPin,
   Plus,
 } from 'lucide-react'
@@ -236,14 +235,6 @@ export function VenueLanding() {
           >
             <MapPin className="h-5 w-5" />
             Table Info
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => toast.info('Please ask a member of the team for assistance.')}
-            className="w-full h-12 rounded-lg border-[#CDD8D0] text-[#28553F] font-medium justify-start gap-3 cursor-pointer"
-          >
-            <Bell className="h-5 w-5" />
-            Request Service
           </Button>
         </div>
       </main>
