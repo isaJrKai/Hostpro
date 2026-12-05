@@ -168,6 +168,7 @@ export function VenueSwitcher() {
                     <option value="BAR">Bar</option>
                     <option value="RESTAURANT">Restaurant</option>
                     <option value="HOTEL">Hotel</option>
+                    <option value="SHORT_STAY">Airbnb / Short-stay rental</option>
                     <option value="HOTEL_RESTAURANT">Hotel + Restaurant</option>
                     <option value="HOTEL_RESTAURANT_BAR">Hotel + Restaurant + Bar</option>
                   </select>
