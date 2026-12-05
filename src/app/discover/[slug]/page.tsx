@@ -84,14 +84,14 @@ export default async function DiscoverVenuePage({ params }: Props) {
               className="max-h-[680px] min-h-[260px] w-full object-cover sm:aspect-[16/7]"
             />
           ) : (
-            <div className="flex min-h-[300px] items-center justify-between px-8 py-10 sm:min-h-[420px] sm:px-16">
-              <div className="max-w-md">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#496557]">HostPro · Venue profile</p>
-                <p className="mt-5 font-serif text-3xl leading-tight tracking-[-0.04em] text-[#243d32] sm:text-5xl">A place with its own story.</p>
-              </div>
-              <span className="font-serif text-[clamp(8rem,24vw,20rem)] leading-none tracking-[-0.09em] text-[#496557]/25">
-                {profile.business.name.trim().charAt(0).toLocaleUpperCase()}
-              </span>
+            <div className="flex min-h-[260px] items-center justify-center px-8 py-10 sm:min-h-[420px]">
+              {profile.business.logoUrl ? (
+                <img src={profile.business.logoUrl} alt={profile.business.name + ' logo'} className="max-h-32 max-w-[260px] object-contain" />
+              ) : (
+                <span className="font-serif text-[clamp(8rem,24vw,18rem)] leading-none tracking-[-0.09em] text-[#496557]/35">
+                  {profile.business.name.trim().charAt(0).toLocaleUpperCase()}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -107,14 +107,14 @@ export default async function DiscoverVenuePage({ params }: Props) {
             </p>
 
             <section className="mt-16 max-w-3xl border-t border-foreground/15 pt-8">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">The place</p>
-              <h2 className="mt-3 font-serif text-3xl tracking-[-0.035em]">About {profile.business.name}</h2>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">About</p>
+              <h2 className="mt-3 font-serif text-3xl tracking-[-0.035em]">About this venue</h2>
               <p className="mt-5 whitespace-pre-line text-base leading-8 text-muted-foreground">{profile.description}</p>
             </section>
 
             {profile.categories.length > 0 && (
               <section className="mt-12 border-t border-foreground/15 pt-7">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">The experience</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">What to expect</p>
                 <div className="mt-5 flex flex-wrap gap-x-7 gap-y-3">
                   {profile.categories.map(item => <span key={item} className="text-sm text-foreground">{item}</span>)}
                 </div>
@@ -123,7 +123,7 @@ export default async function DiscoverVenuePage({ params }: Props) {
 
             {profile.amenities.length > 0 && (
               <section className="mt-12 border-t border-foreground/15 pt-7">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Facilities & details</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Facilities</p>
                 <div className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
                   {profile.amenities.map(item => <span key={item} className="border-b border-foreground/10 pb-3 text-sm text-muted-foreground">{item}</span>)}
                 </div>
@@ -132,7 +132,7 @@ export default async function DiscoverVenuePage({ params }: Props) {
 
             {profile.galleryUrls.length > 0 && (
               <section className="mt-14 border-t border-foreground/15 pt-8">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Inside & around</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Gallery</p>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   {profile.galleryUrls.map((url, index) => (
                     <img key={url} src={url} alt={profile.business.name + ' gallery ' + (index + 1)} loading="lazy" className="aspect-[5/4] w-full object-cover" />
@@ -143,10 +143,10 @@ export default async function DiscoverVenuePage({ params }: Props) {
           </div>
 
           <aside className="h-fit border-t border-hospitality-copper/60 pt-7 lg:sticky lg:top-8 lg:border-t-0 lg:border-l lg:pl-9">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Make a connection</p>
-            <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.04em]">Plan your visit.</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Contact & bookings</p>
+            <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.04em]">Contact the venue.</h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Speak to the venue directly about availability, reservations and anything you’d like to know before you arrive.
+              Call the venue or use its booking link for availability, reservations and questions.
             </p>
 
             {primaryHref && (
