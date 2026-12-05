@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   description: "Search available hotel rooms and reserve accommodation across Uganda with HostPro.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
-    shortcut: "/logo.svg",
-    apple: [{ url: "/logo.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    shortcut: "/favicon.svg",
+    apple: [{ url: "/app-icon.svg", type: "image/svg+xml" }],
   },
 };
 
