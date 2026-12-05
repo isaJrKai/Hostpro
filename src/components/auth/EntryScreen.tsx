@@ -19,17 +19,17 @@ export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
 
         {/* Brand name */}
         <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-1">
-          HostPro
+          HostPro Business
         </h1>
         <p className="text-sm text-muted-foreground mb-12">
-          Hospitality Operating System
+          Hospitality operations platform
         </p>
 
         <Link href="/" className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary">
           <Compass className="h-4 w-4" /> View guest experience <span aria-hidden="true">↗</span>
         </Link>
 
-        {/* Three identity cards */}
+        {/* Business and staff access */}
         <div className="w-full max-w-sm space-y-3">
           <IdentityCard
             icon={<Building2 className="h-5 w-5" strokeWidth={1.5} />}
@@ -74,7 +74,7 @@ export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
       {/* Footer */}
       <div className="px-6 py-4 text-center">
         <p className="text-xs text-muted-foreground">
-          HostPro — Hospitality Operating System
+          HostPro Business — Hospitality operations
         </p>
       </div>
     </div>
