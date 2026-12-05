@@ -312,87 +312,87 @@ export function DiscoverBrowser() {
     ' · ' + rooms + ' room' + (rooms === 1 ? '' : 's')
 
   return (
-    <main className="min-h-screen bg-[#F7F8F6] text-[#202B27]">
-      <header className="border-b border-[#DCE3DE] bg-white">
+    <main className="min-h-screen bg-[#F7F4EF] text-[#30272A]">
+      <header className="border-b border-[#E3D8D2] bg-white">
         <div className="mx-auto flex min-h-[76px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
           <Link href="/" aria-label="HostPro home" className="flex shrink-0 items-center gap-3">
             <Image src="/logo.svg" alt="" width={36} height={36} className="rounded-lg" priority />
             <span className="text-[22px] font-bold tracking-[-0.055em] text-[#20332B]">HostPro</span>
-            <span className="hidden border-l border-[#DCE3DE] pl-3 text-sm font-medium text-[#627269] sm:inline">Stays</span>
+            <span className="hidden border-l border-[#E3D8D2] pl-3 text-sm font-medium text-[#71666A] sm:inline">Stays</span>
           </Link>
           <nav className="flex items-center gap-3 sm:gap-6">
-            <a href="#destinations" className="hidden text-sm font-medium text-[#52635A] transition-colors hover:text-[#174C3D] md:inline">Destinations</a>
-            <a href="#how-it-works" className="hidden text-sm font-medium text-[#52635A] transition-colors hover:text-[#174C3D] md:inline">How booking works</a>
-            <Link href="/business" className="inline-flex min-h-10 items-center justify-center rounded-md border border-[#CAD5CE] px-3 text-sm font-semibold text-[#24483A] transition-colors hover:bg-[#F2F6F3] sm:px-4">
+            <a href="#destinations" className="hidden text-sm font-medium text-[#52635A] transition-colors hover:text-[#70283D] md:inline">Destinations</a>
+            <a href="#how-it-works" className="hidden text-sm font-medium text-[#52635A] transition-colors hover:text-[#70283D] md:inline">How booking works</a>
+            <Link href="/business" className="inline-flex min-h-10 items-center justify-center rounded-md border border-[#CAD5CE] px-3 text-sm font-semibold text-[#24483A] transition-colors hover:bg-[#F5ECE8] sm:px-4">
               List your property
             </Link>
           </nav>
         </div>
       </header>
 
-      <section className="border-b border-[#DCE3DE] bg-[#EAF0EB]">
+      <section className="border-b border-[#E3D8D2] bg-[#F0E7E1]">
         <div className="mx-auto max-w-[1240px] px-5 pb-10 pt-11 sm:px-8 sm:pb-14 sm:pt-14">
           <div className="max-w-3xl">
-            <p className="text-sm font-semibold text-[#34624F]">Uganda stays, one place to book</p>
-            <h1 className="mt-3 text-[clamp(2.1rem,5vw,3.65rem)] font-bold leading-[1.08] tracking-[-0.045em] text-[#1F3029]">
+            <p className="text-sm font-semibold text-[#875365]">Uganda stays, one place to book</p>
+            <h1 className="mt-3 text-[clamp(2.1rem,5vw,3.65rem)] font-bold leading-[1.08] tracking-[-0.045em] text-[#30272A]">
               Find a place to stay in Uganda.
             </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-[#53645A] sm:text-[17px]">
+            <p className="mt-4 max-w-2xl text-base leading-7 text-[#6C625F] sm:text-[17px]">
               Compare available rooms, see clear nightly prices and reserve directly with hotels and accommodation providers.
             </p>
           </div>
 
-          <form id="stay-search" onSubmit={runSearch} className="mt-8 grid gap-0 rounded-xl border border-[#C8D4CC] bg-white p-2 shadow-[0_8px_24px_rgba(30,55,42,0.06)] lg:grid-cols-[1.35fr_1fr_1fr_.9fr_.9fr_auto] lg:items-stretch">
-            <label className="flex min-w-0 flex-col justify-center px-4 py-3 lg:border-r lg:border-[#E3E8E4]">
-              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#4C5D53]"><MapPin className="h-4 w-4 text-[#47735D]" /> Destination</span>
-              <input value={city} onChange={(event) => setCity(event.target.value)} list="uganda-destinations" placeholder="Where in Uganda?" className="h-7 w-full bg-transparent text-[15px] font-medium text-[#24332B] outline-none placeholder:font-normal placeholder:text-[#89958D]" />
+          <form id="stay-search" onSubmit={runSearch} className="mt-8 grid gap-0 rounded-xl border border-[#D9C9C2] bg-white p-2 shadow-[0_8px_24px_rgba(30,55,42,0.06)] lg:grid-cols-[1.35fr_1fr_1fr_.9fr_.9fr_auto] lg:items-stretch">
+            <label className="flex min-w-0 flex-col justify-center px-4 py-3 lg:border-r lg:border-[#E9DED8]">
+              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#6C5D62]"><MapPin className="h-4 w-4 text-[#8A5361]" /> Destination</span>
+              <input value={city} onChange={(event) => setCity(event.target.value)} list="uganda-destinations" placeholder="Where in Uganda?" className="h-7 w-full bg-transparent text-[15px] font-medium text-[#30272A] outline-none placeholder:font-normal placeholder:text-[#9A8C8C]" />
               <datalist id="uganda-destinations">
                 {DESTINATIONS.map((destination) => <option key={destination} value={destination} />)}
               </datalist>
             </label>
 
-            <label className="flex min-w-0 flex-col justify-center border-t border-[#E3E8E4] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
-              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#4C5D53]"><CalendarDays className="h-4 w-4 text-[#47735D]" /> Check-in</span>
-              <input type="date" value={checkIn} min={today} onChange={(event) => { setCheckIn(event.target.value); if (event.target.value >= checkOut) setCheckOut(dateAfter(event.target.value, 1)) }} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#24332B] outline-none" required />
+            <label className="flex min-w-0 flex-col justify-center border-t border-[#E9DED8] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
+              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#6C5D62]"><CalendarDays className="h-4 w-4 text-[#8A5361]" /> Check-in</span>
+              <input type="date" value={checkIn} min={today} onChange={(event) => { setCheckIn(event.target.value); if (event.target.value >= checkOut) setCheckOut(dateAfter(event.target.value, 1)) }} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#30272A] outline-none" required />
             </label>
 
-            <label className="flex min-w-0 flex-col justify-center border-t border-[#E3E8E4] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
-              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#4C5D53]"><CalendarDays className="h-4 w-4 text-[#47735D]" /> Check-out</span>
-              <input type="date" value={checkOut} min={checkIn || today} onChange={(event) => setCheckOut(event.target.value)} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#24332B] outline-none" required />
+            <label className="flex min-w-0 flex-col justify-center border-t border-[#E9DED8] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
+              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#6C5D62]"><CalendarDays className="h-4 w-4 text-[#8A5361]" /> Check-out</span>
+              <input type="date" value={checkOut} min={checkIn || today} onChange={(event) => setCheckOut(event.target.value)} className="h-7 w-full min-w-0 bg-transparent text-[14px] font-medium text-[#30272A] outline-none" required />
             </label>
 
-            <label className="flex min-w-0 flex-col justify-center border-t border-[#E3E8E4] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
-              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#4C5D53]"><Users className="h-4 w-4 text-[#47735D]" /> Adults</span>
-              <select value={adults} onChange={(event) => setAdults(Math.max(rooms, Number(event.target.value)))} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#24332B] outline-none">
+            <label className="flex min-w-0 flex-col justify-center border-t border-[#E9DED8] px-4 py-3 lg:border-l-0 lg:border-t-0 lg:border-r">
+              <span className="mb-1 flex items-center gap-2 text-[12px] font-semibold text-[#6C5D62]"><Users className="h-4 w-4 text-[#8A5361]" /> Adults</span>
+              <select value={adults} onChange={(event) => setAdults(Math.max(rooms, Number(event.target.value)))} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#30272A] outline-none">
                 {Array.from({ length: 20 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count}</option>)}
               </select>
             </label>
 
-            <div className="grid grid-cols-2 border-t border-[#E3E8E4] lg:border-l-0 lg:border-t-0">
-              <label className="flex min-w-0 flex-col justify-center border-r border-[#E3E8E4] px-3 py-3">
-                <span className="mb-1 text-[12px] font-semibold text-[#4C5D53]">Children</span>
-                <select value={children} onChange={(event) => setChildren(Number(event.target.value))} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#24332B] outline-none">
+            <div className="grid grid-cols-2 border-t border-[#E9DED8] lg:border-l-0 lg:border-t-0">
+              <label className="flex min-w-0 flex-col justify-center border-r border-[#E9DED8] px-3 py-3">
+                <span className="mb-1 text-[12px] font-semibold text-[#6C5D62]">Children</span>
+                <select value={children} onChange={(event) => setChildren(Number(event.target.value))} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#30272A] outline-none">
                   {Array.from({ length: 11 }, (_, index) => index).map((count) => <option key={count} value={count}>{count}</option>)}
                 </select>
               </label>
               <label className="flex min-w-0 flex-col justify-center px-3 py-3">
-                <span className="mb-1 text-[12px] font-semibold text-[#4C5D53]">Rooms</span>
-                <select value={rooms} onChange={(event) => { const next = Number(event.target.value); setRooms(next); setAdults((current) => Math.max(current, next)) }} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#24332B] outline-none">
+                <span className="mb-1 text-[12px] font-semibold text-[#6C5D62]">Rooms</span>
+                <select value={rooms} onChange={(event) => { const next = Number(event.target.value); setRooms(next); setAdults((current) => Math.max(current, next)) }} className="h-7 w-full bg-transparent text-[14px] font-medium text-[#30272A] outline-none">
                   {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count}</option>)}
                 </select>
               </label>
             </div>
 
-            <button type="submit" disabled={loading} className="mt-2 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-lg bg-[#174C3D] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#123D31] disabled:cursor-wait disabled:opacity-70 lg:mt-0 lg:min-w-[138px]">
+            <button type="submit" disabled={loading} className="mt-2 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-lg bg-[#70283D] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#552031] disabled:cursor-wait disabled:opacity-70 lg:mt-0 lg:min-w-[138px]">
               <Search className="h-4 w-4" />
               {loading ? 'Searching' : 'Search stays'}
             </button>
           </form>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[#53665B]">
-            <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#3C7659]" /> Availability checked against property inventory</span>
-            <span className="hidden h-1 w-1 rounded-full bg-[#9BA89F] sm:block" />
-            <span className="inline-flex items-center gap-2"><BedDouble className="h-4 w-4 text-[#3C7659]" /> Book directly with the property</span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[#6C625F]">
+            <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#8A5361]" /> Availability checked against property inventory</span>
+            <span className="hidden h-1 w-1 rounded-full bg-[#B9AAA4] sm:block" />
+            <span className="inline-flex items-center gap-2"><BedDouble className="h-4 w-4 text-[#8A5361]" /> Book directly with the property</span>
           </div>
         </div>
       </section>
@@ -400,14 +400,14 @@ export function DiscoverBrowser() {
       <section id="destinations" className="mx-auto max-w-[1240px] px-5 py-9 sm:px-8 sm:py-11">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#25372E]">Where would you like to go?</h2>
-            <p className="mt-1 text-sm text-[#65746A]">Start with a destination, then compare rooms available for your dates.</p>
+            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#30272A]">Where would you like to go?</h2>
+            <p className="mt-1 text-sm text-[#71666A]">Start with a destination, then compare rooms available for your dates.</p>
           </div>
-          <button type="button" onClick={() => { setCity(''); document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} className="text-left text-sm font-semibold text-[#245A45] hover:underline">Search all Uganda</button>
+          <button type="button" onClick={() => { setCity(''); document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} className="text-left text-sm font-semibold text-[#70283D] hover:underline">Search all Uganda</button>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
           {DESTINATIONS.map((destination) => (
-            <button key={destination} type="button" onClick={() => chooseDestination(destination)} className={'rounded-full border px-4 py-2 text-sm font-medium transition-colors ' + (city.toLowerCase() === destination.toLowerCase() ? 'border-[#245A45] bg-[#E6F0E9] text-[#204C39]' : 'border-[#D4DED7] bg-white text-[#53645A] hover:border-[#7D9A88] hover:text-[#204C39]')}>
+            <button key={destination} type="button" onClick={() => chooseDestination(destination)} className={'rounded-full border px-4 py-2 text-sm font-medium transition-colors ' + (city.toLowerCase() === destination.toLowerCase() ? 'border-[#70283D] bg-[#F2E8E9] text-[#67283B]' : 'border-[#E3D8D2] bg-white text-[#6C625F] hover:border-[#B58D98] hover:text-[#67283B]')}>
               {destination}
             </button>
           ))}
@@ -416,32 +416,32 @@ export function DiscoverBrowser() {
 
       {error && (
         <div role="alert" className="mx-auto mb-6 max-w-[1240px] px-5 sm:px-8">
-          <div className="rounded-lg border border-[#E5B9B4] bg-[#FFF6F4] px-4 py-3 text-sm text-[#923D36]">{error}</div>
+          <div className="rounded-lg border border-[#E7C8C4] bg-[#FBF1EE] px-4 py-3 text-sm text-[#913E50]">{error}</div>
         </div>
       )}
 
       {searched && (
-        <section id="search-results" aria-live="polite" className="border-t border-[#E0E6E1] bg-white">
+        <section id="search-results" aria-live="polite" className="border-t border-[#E3D8D2] bg-white">
           <div className="mx-auto max-w-[1240px] px-5 py-9 sm:px-8 sm:py-11">
-            <div className="flex flex-col gap-3 border-b border-[#E4E9E5] pb-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-3 border-b border-[#E9DED8] pb-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-[#47715A]">Available stays in Uganda</p>
-                <h2 className="mt-1 text-[25px] font-bold tracking-[-0.03em] text-[#24342C]">{loading ? 'Checking room availability' : results?.total ? results.total + ' properties available' : 'No available properties found'}</h2>
-                <p className="mt-2 text-sm text-[#67756B]">{city.trim() || 'All Uganda'} · {formatDate(checkIn)} – {formatDate(checkOut)} · {nights} night{nights === 1 ? '' : 's'} · {guestSummary}</p>
+                <p className="text-sm font-semibold text-[#875365]">Available stays in Uganda</p>
+                <h2 className="mt-1 text-[25px] font-bold tracking-[-0.03em] text-[#30272A]">{loading ? 'Checking room availability' : results?.total ? results.total + ' properties available' : 'No available properties found'}</h2>
+                <p className="mt-2 text-sm text-[#71666A]">{city.trim() || 'All Uganda'} · {formatDate(checkIn)} – {formatDate(checkOut)} · {nights} night{nights === 1 ? '' : 's'} · {guestSummary}</p>
               </div>
-              <button type="button" onClick={() => document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="inline-flex min-h-10 items-center gap-2 self-start rounded-md border border-[#CBD7CF] px-3 text-sm font-semibold text-[#28553F] hover:bg-[#F1F6F2] sm:self-auto">
+              <button type="button" onClick={() => document.getElementById('stay-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="inline-flex min-h-10 items-center gap-2 self-start rounded-md border border-[#CBD7CF] px-3 text-sm font-semibold text-[#67283B] hover:bg-[#F1F6F2] sm:self-auto">
                 Edit search <ChevronDown className="h-4 w-4 rotate-180" />
               </button>
             </div>
 
             {loading && (
               <div className="divide-y divide-[#E5EAE6]">
-                {[1, 2, 3].map((item) => <div key={item} className="grid gap-4 py-6 sm:grid-cols-[250px_1fr]"><div className="h-[170px] animate-pulse rounded-lg bg-[#EDF1EE]" /><div className="space-y-3 py-2"><div className="h-5 w-2/5 animate-pulse rounded bg-[#EDF1EE]" /><div className="h-4 w-3/5 animate-pulse rounded bg-[#EDF1EE]" /><div className="h-4 w-1/3 animate-pulse rounded bg-[#EDF1EE]" /></div></div>)}
+                {[1, 2, 3].map((item) => <div key={item} className="grid gap-4 py-6 sm:grid-cols-[250px_1fr]"><div className="h-[170px] animate-pulse rounded-lg bg-[#F1EBE6]" /><div className="space-y-3 py-2"><div className="h-5 w-2/5 animate-pulse rounded bg-[#F1EBE6]" /><div className="h-4 w-3/5 animate-pulse rounded bg-[#F1EBE6]" /><div className="h-4 w-1/3 animate-pulse rounded bg-[#F1EBE6]" /></div></div>)}
               </div>
             )}
 
             {!loading && results && results.items.length > 0 && (
-              <div className="divide-y divide-[#E1E7E2]">
+              <div className="divide-y divide-[#E3D8D2]">
                 {results.items.map((stay) => (
                   <article key={stay.slug} className="grid gap-5 py-6 sm:grid-cols-[250px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)_230px]">
                     <Link href={'/discover/' + encodeURIComponent(stay.slug) + '?checkIn=' + checkIn + '&checkOut=' + checkOut + '&adults=' + adults + '&children=' + children + '&rooms=' + rooms} className="block overflow-hidden rounded-lg bg-[#E9EFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A7655]">
@@ -457,7 +457,7 @@ export function DiscoverBrowser() {
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#6A786F]">
-                        <span className="font-semibold text-[#47715A]">{propertyKind(stay.type)}</span>
+                        <span className="font-semibold text-[#875365]">{propertyKind(stay.type)}</span>
                         <span>·</span>
                         <span>{[stay.city, stay.region, stay.country].filter(Boolean).join(', ')}</span>
                       </div>
@@ -474,7 +474,7 @@ export function DiscoverBrowser() {
                           {stay.roomTypes.map((roomType) => (
                             <div key={roomType.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                               <div className="min-w-0">
-                                <p className="text-sm font-semibold text-[#293B31]">{roomType.name}</p>
+                                <p className="text-sm font-semibold text-[#3B3034]">{roomType.name}</p>
                                 <p className="mt-0.5 text-xs text-[#6D7A71]">{roomType.maxGuests} guests per room · {roomType.availableRooms} available</p>
                               </div>
                               <div className="flex items-center justify-between gap-4 sm:justify-end">
@@ -482,7 +482,7 @@ export function DiscoverBrowser() {
                                   <p className="text-sm font-bold tabular-nums text-[#263A30]">{formatPrice(roomType.nightlyPrice, stay.currency)}</p>
                                   <p className="text-xs text-[#6C796F]">per room, per night</p>
                                 </div>
-                                <button type="button" onClick={() => openBooking(stay, roomType)} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-md bg-[#174C3D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#123D31]">
+                                <button type="button" onClick={() => openBooking(stay, roomType)} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-md bg-[#70283D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#552031]">
                                   Reserve
                                 </button>
                               </div>
@@ -511,10 +511,10 @@ export function DiscoverBrowser() {
 
             {!loading && results && results.items.length === 0 && (
               <div className="py-14 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EDF3EF] text-[#47715A]"><BedDouble className="h-5 w-5" /></div>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EDF3EF] text-[#875365]"><BedDouble className="h-5 w-5" /></div>
                 <h3 className="mt-4 text-lg font-bold text-[#2B3C32]">No rooms available for this search</h3>
                 <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#69766D]">Try nearby dates or search another destination. HostPro only shows properties with published listings and rooms available for the dates you selected.</p>
-                <button type="button" onClick={() => { setCity(''); setCheckIn(dateOffset(1)); setCheckOut(dateOffset(2)) }} className="mt-5 inline-flex min-h-10 items-center rounded-md border border-[#C9D6CE] px-4 text-sm font-semibold text-[#28553F] hover:bg-[#F2F6F3]">Reset search</button>
+                <button type="button" onClick={() => { setCity(''); setCheckIn(dateOffset(1)); setCheckOut(dateOffset(2)) }} className="mt-5 inline-flex min-h-10 items-center rounded-md border border-[#C9D6CE] px-4 text-sm font-semibold text-[#67283B] hover:bg-[#F5ECE8]">Reset search</button>
               </div>
             )}
           </div>
@@ -523,25 +523,25 @@ export function DiscoverBrowser() {
 
       {!searched && (
         <section id="how-it-works" className="mx-auto grid max-w-[1240px] gap-8 px-5 py-11 sm:grid-cols-3 sm:px-8 sm:py-14">
-          <div className="border-t border-[#CDD8D0] pt-4">
+          <div className="border-t border-[#D9C9C2] pt-4">
             <p className="text-sm font-bold text-[#254B39]">01 · Search</p>
-            <h2 className="mt-2 text-lg font-bold text-[#293B31]">Choose your destination and dates</h2>
+            <h2 className="mt-2 text-lg font-bold text-[#3B3034]">Choose your destination and dates</h2>
             <p className="mt-2 text-sm leading-6 text-[#68766C]">See accommodation with rooms available for the dates and guest count you enter.</p>
           </div>
-          <div className="border-t border-[#CDD8D0] pt-4">
+          <div className="border-t border-[#D9C9C2] pt-4">
             <p className="text-sm font-bold text-[#254B39]">02 · Compare</p>
-            <h2 className="mt-2 text-lg font-bold text-[#293B31]">Compare room types and prices</h2>
+            <h2 className="mt-2 text-lg font-bold text-[#3B3034]">Compare room types and prices</h2>
             <p className="mt-2 text-sm leading-6 text-[#68766C]">Review the property details, room capacity and nightly rate before you choose.</p>
           </div>
-          <div className="border-t border-[#CDD8D0] pt-4">
+          <div className="border-t border-[#D9C9C2] pt-4">
             <p className="text-sm font-bold text-[#254B39]">03 · Reserve</p>
-            <h2 className="mt-2 text-lg font-bold text-[#293B31]">Reserve directly on HostPro</h2>
+            <h2 className="mt-2 text-lg font-bold text-[#3B3034]">Reserve directly on HostPro</h2>
             <p className="mt-2 text-sm leading-6 text-[#68766C]">Your room is checked again when you book, then the reservation appears in the property's HostPro workspace.</p>
           </div>
         </section>
       )}
 
-      <footer className="border-t border-[#DCE3DE] bg-white">
+      <footer className="border-t border-[#E3D8D2] bg-white">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <div>
             <p className="text-base font-bold tracking-[-0.03em] text-[#25382E]">HostPro</p>
@@ -559,7 +559,7 @@ export function DiscoverBrowser() {
           <section role="dialog" aria-modal="true" aria-labelledby="booking-title" className="max-h-[94vh] w-full max-w-[560px] overflow-y-auto rounded-t-xl border border-[#D8E1DA] bg-white shadow-2xl sm:rounded-xl">
             <div className="flex items-start justify-between gap-4 border-b border-[#E1E8E3] px-5 py-4 sm:px-6">
               <div>
-                <p className="text-xs font-semibold text-[#47715A]">HostPro reservation</p>
+                <p className="text-xs font-semibold text-[#875365]">HostPro reservation</p>
                 <h2 id="booking-title" className="mt-1 text-xl font-bold text-[#24362C]">Reserve your room</h2>
                 <p className="mt-1 text-sm text-[#69766D]">{selectedStay.name} · {selectedRoomType.name}</p>
               </div>
@@ -576,43 +576,43 @@ export function DiscoverBrowser() {
                   </div>
                 </div>
                 <div className="mt-6 space-y-3 rounded-lg border border-[#E1E8E3] p-4">
-                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#718077]">Guest</span><span className="font-semibold text-[#2B3C32]">{confirmation.guestName}</span></div>
-                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#718077]">Stay</span><span className="font-semibold text-[#2B3C32]">{formatDate(checkIn)} – {formatDate(checkOut)}</span></div>
-                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#718077]">Rooms</span><span className="font-semibold text-[#2B3C32]">{confirmation.rooms} × {confirmation.roomType}</span></div>
-                  <div className="flex justify-between gap-4 border-t border-[#E1E8E3] pt-3 text-sm"><span className="font-semibold text-[#42554A]">Room total</span><span className="font-bold tabular-nums text-[#203A2C]">{formatPrice(confirmation.totalAmount, confirmation.currency)}</span></div>
+                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#8A7A80]">Guest</span><span className="font-semibold text-[#2B3C32]">{confirmation.guestName}</span></div>
+                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#8A7A80]">Stay</span><span className="font-semibold text-[#2B3C32]">{formatDate(checkIn)} – {formatDate(checkOut)}</span></div>
+                  <div className="flex justify-between gap-4 text-sm"><span className="text-[#8A7A80]">Rooms</span><span className="font-semibold text-[#2B3C32]">{confirmation.rooms} × {confirmation.roomType}</span></div>
+                  <div className="flex justify-between gap-4 border-t border-[#E1E8E3] pt-3 text-sm"><span className="font-semibold text-[#55464B]">Room total</span><span className="font-bold tabular-nums text-[#3B2630]">{formatPrice(confirmation.totalAmount, confirmation.currency)}</span></div>
                 </div>
                 <div className="mt-5">
                   <p className="text-xs font-semibold text-[#56675D]">Booking reference{confirmation.reservations.length === 1 ? '' : 's'}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {confirmation.reservations.map((reservation) => <span key={reservation.reference} className="rounded-md bg-[#EEF3EF] px-3 py-2 text-sm font-bold tracking-wide text-[#28553F]">{reservation.reference}</span>)}
+                    {confirmation.reservations.map((reservation) => <span key={reservation.reference} className="rounded-md bg-[#EEF3EF] px-3 py-2 text-sm font-bold tracking-wide text-[#67283B]">{reservation.reference}</span>)}
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-5 text-[#738077]">{confirmation.payment}</p>
-                <button type="button" onClick={() => { setSelectedStay(null); setSelectedRoomType(null); setConfirmation(null); setSearched(false); setResults(null) }} className="mt-6 min-h-11 w-full rounded-md bg-[#174C3D] px-4 text-sm font-semibold text-white hover:bg-[#123D31]">Done</button>
+                <button type="button" onClick={() => { setSelectedStay(null); setSelectedRoomType(null); setConfirmation(null); setSearched(false); setResults(null) }} className="mt-6 min-h-11 w-full rounded-md bg-[#70283D] px-4 text-sm font-semibold text-white hover:bg-[#552031]">Done</button>
               </div>
             ) : (
               <form onSubmit={submitBooking} className="px-5 py-5 sm:px-6">
-                <div className="grid grid-cols-2 gap-3 rounded-lg bg-[#F4F7F4] p-3 text-sm">
-                  <div><p className="text-xs text-[#718077]">Dates</p><p className="mt-1 font-semibold text-[#293B31]">{formatDate(checkIn)} – {formatDate(checkOut)}</p></div>
-                  <div><p className="text-xs text-[#718077]">Guests and rooms</p><p className="mt-1 font-semibold text-[#293B31]">{guestSummary}</p></div>
-                  <div className="col-span-2 border-t border-[#DCE5DE] pt-3"><p className="text-xs text-[#718077]">Room price · {nights} night{nights === 1 ? '' : 's'}</p><p className="mt-1 text-lg font-bold tabular-nums text-[#203A2C]">{formatPrice(selectedRoomType.nightlyPrice * nights * rooms, selectedStay.currency)}</p></div>
+                <div className="grid grid-cols-2 gap-3 rounded-lg bg-[#F4ECE7] p-3 text-sm">
+                  <div><p className="text-xs text-[#8A7A80]">Dates</p><p className="mt-1 font-semibold text-[#3B3034]">{formatDate(checkIn)} – {formatDate(checkOut)}</p></div>
+                  <div><p className="text-xs text-[#8A7A80]">Guests and rooms</p><p className="mt-1 font-semibold text-[#3B3034]">{guestSummary}</p></div>
+                  <div className="col-span-2 border-t border-[#E3D8D2] pt-3"><p className="text-xs text-[#8A7A80]">Room price · {nights} night{nights === 1 ? '' : 's'}</p><p className="mt-1 text-lg font-bold tabular-nums text-[#3B2630]">{formatPrice(selectedRoomType.nightlyPrice * nights * rooms, selectedStay.currency)}</p></div>
                 </div>
 
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <label className="block space-y-1.5 sm:col-span-2"><span className="text-sm font-semibold text-[#42554A]">Full name</span><input required minLength={2} maxLength={120} value={guestName} onChange={(event) => setGuestName(event.target.value)} autoComplete="name" placeholder="Name of the lead guest" className="h-11 w-full rounded-md border border-[#CDD8D0] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
-                  <label className="block space-y-1.5"><span className="text-sm font-semibold text-[#42554A]">Phone number</span><input required minLength={7} maxLength={30} value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} autoComplete="tel" type="tel" placeholder="+256…" className="h-11 w-full rounded-md border border-[#CDD8D0] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
-                  <label className="block space-y-1.5"><span className="text-sm font-semibold text-[#42554A]">Email <span className="font-normal text-[#859188]">· optional</span></span><input value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} autoComplete="email" type="email" maxLength={200} placeholder="name@example.com" className="h-11 w-full rounded-md border border-[#CDD8D0] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
-                  <label className="block space-y-1.5 sm:col-span-2"><span className="text-sm font-semibold text-[#42554A]">Note to the property <span className="font-normal text-[#859188]">· optional</span></span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} rows={3} placeholder="Arrival time or a request for the property" className="w-full resize-y rounded-md border border-[#CDD8D0] bg-white px-3 py-2.5 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
+                  <label className="block space-y-1.5 sm:col-span-2"><span className="text-sm font-semibold text-[#55464B]">Full name</span><input required minLength={2} maxLength={120} value={guestName} onChange={(event) => setGuestName(event.target.value)} autoComplete="name" placeholder="Name of the lead guest" className="h-11 w-full rounded-md border border-[#D9C9C2] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold text-[#55464B]">Phone number</span><input required minLength={7} maxLength={30} value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} autoComplete="tel" type="tel" placeholder="+256…" className="h-11 w-full rounded-md border border-[#D9C9C2] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold text-[#55464B]">Email <span className="font-normal text-[#94868A]">· optional</span></span><input value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} autoComplete="email" type="email" maxLength={200} placeholder="name@example.com" className="h-11 w-full rounded-md border border-[#D9C9C2] bg-white px-3 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
+                  <label className="block space-y-1.5 sm:col-span-2"><span className="text-sm font-semibold text-[#55464B]">Note to the property <span className="font-normal text-[#94868A]">· optional</span></span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} rows={3} placeholder="Arrival time or a request for the property" className="w-full resize-y rounded-md border border-[#D9C9C2] bg-white px-3 py-2.5 text-sm text-[#25372D] outline-none focus:border-[#5C8C70] focus:ring-2 focus:ring-[#D8E9DD]" /></label>
                 </div>
 
                 <div className="mt-5 rounded-lg border border-[#E3E9E4] px-3 py-3 text-xs leading-5 text-[#637268]">
                   Your reservation is confirmed immediately if rooms remain available. Payment is made directly to the property; HostPro does not collect payment for this booking.
                 </div>
-                {bookingError && <p role="alert" className="mt-3 rounded-md bg-[#FFF3F1] px-3 py-2 text-sm text-[#933F37]">{bookingError}</p>}
-                <button type="submit" disabled={booking} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[#174C3D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#123D31] disabled:cursor-wait disabled:opacity-65">
+                {bookingError && <p role="alert" className="mt-3 rounded-md bg-[#FBF1EE] px-3 py-2 text-sm text-[#913E50]">{bookingError}</p>}
+                <button type="submit" disabled={booking} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[#70283D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#552031] disabled:cursor-wait disabled:opacity-65">
                   {booking ? 'Confirming reservation…' : 'Confirm reservation'}
                 </button>
-                <p className="mt-3 text-center text-[11px] leading-5 text-[#869188]">By confirming, you agree that the property may contact you about this reservation.</p>
+                <p className="mt-3 text-center text-[11px] leading-5 text-[#94868A]">By confirming, you agree that the property may contact you about this reservation.</p>
               </form>
             )}
           </section>
