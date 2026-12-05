@@ -25,3 +25,10 @@ export function publicationIssues(p:DiscoverProfileInput):string[]{
  if(p.categories.length===0)issues.push('Choose at least one hospitality category.')
  return issues
 }
+
+export function isDiscoverSchemaUnavailable(error: unknown): boolean {
+  return error !== null
+    && typeof error === 'object'
+    && 'code' in error
+    && error.code === 'P2021'
+}

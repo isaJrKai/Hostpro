@@ -3,6 +3,7 @@ import {z} from 'zod/v4'
 import {db} from '@/lib/db'
 import {checkRateLimit,formatRateLimitRetryAfter,getClientIp} from '@/lib/rate-limit'
 import type {Prisma} from '@prisma/client'
+import {isDiscoverSchemaUnavailable} from '@/lib/discover-profile'
 const filterSchema=z.enum(['HOTEL','RESTAURANT','BAR'])
 const select={slug:true,headline:true,description:true,city:true,region:true,country:true,publicAddress:true,coverImageUrl:true,categories:true,amenities:true,websiteUrl:true,bookingUrl:true,contactPhone:true,priceLevel:true,publishedAt:true,business:{select:{name:true,type:true,logoUrl:true}}} satisfies Prisma.DiscoverProfileSelect
 type Selected=Prisma.DiscoverProfileGetPayload<{select:typeof select}>
@@ -22,5 +23,5 @@ export async function GET(request:NextRequest){
   const where:Prisma.DiscoverProfileWhereInput={isPublished:true,AND:and}
   const[records,total]=await Promise.all([db.discoverProfile.findMany({where,select,orderBy:[{publishedAt:'desc'},{updatedAt:'desc'}],skip:(page-1)*limit,take:limit}),db.discoverProfile.count({where})])
   return NextResponse.json({items:records.map(publicListing),total,page,limit,totalPages:Math.ceil(total/limit)},{headers:{'Cache-Control':'public, s-maxage=60, stale-while-revalidate=300'}})
- }catch(error){console.error('[discover] Listing query failed:',error);return NextResponse.json({error:'Unable to load venues right now.'},{status:500})}
+ }catch(error){if(isDiscoverSchemaUnavailable(error))return NextResponse.json({error:'HostPro Discover is not activated in this environment yet.'},{status:503,headers:{'Cache-Control':'no-store'}});console.error('[discover] Listing query failed:',error);return NextResponse.json({error:'Unable to load venues right now.'},{status:500})}
 }
