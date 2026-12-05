@@ -35,7 +35,7 @@ The public booking endpoint uses request limits, validates Uganda-local booking 
 - Replaced the editorial directory-style landing page with a booking-first stay search and results flow.
 - Removed Lora as the headline typeface; the shared typography now uses Source Sans 3 with restrained weights and tighter application hierarchy.
 - Replaced the public page's decorative photography placeholders with clear, factual states where a property has not provided images.
-- Aligned the QR guest menu's palette with the HostPro green/neutral system and removed a false-success toast from its service-request control.
+- Aligned the QR guest menu's palette with the HostPro green/neutral system and removed the non-functional service-request control rather than suggesting an action that does not reach staff.
 - Clarified the external booking URL as optional and secondary to HostPro's native hotel booking.
 
 ## Commercial and operational limits still to solve
