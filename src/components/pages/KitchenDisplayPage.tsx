@@ -67,11 +67,11 @@ const STATUS_CONFIG = {
     color: 'green',
     borderColor: 'border-green-500/60',
     bgColor: 'bg-green-950/40',
-    headerBg: 'bg-green-600',
+    headerBg: 'bg-primary',
     badgeBg: 'bg-green-500/20 text-green-300 border-green-500/30',
     buttonLabel: 'Mark Served',
     buttonClass:
-      'bg-green-600 hover:bg-green-500 text-white text-lg font-bold h-14 px-6',
+      'bg-primary hover:bg-primary/90 text-primary-foreground text-lg font-bold h-14 px-6',
     icon: CheckCircle2,
     nextStatus: 'SERVED' as const,
   },
