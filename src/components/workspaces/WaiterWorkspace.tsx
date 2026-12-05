@@ -99,7 +99,7 @@ function WaiterHome() {
   const greeting = getGreeting()
 
   const quickActions = [
-    { label: 'Take Order', icon: Plus, page: 'pos' as Page, color: 'bg-emerald-600 hover:bg-emerald-700 text-white' },
+    { label: 'Take Order', icon: Plus, page: 'pos' as Page, color: 'bg-primary hover:bg-primary/90 text-primary-foreground' },
     { label: 'View Tables', icon: Grid3X3, page: 'tables' as Page, color: 'bg-sky-600 hover:bg-sky-700 text-white' },
     { label: 'Orders', icon: ShoppingCart, page: 'waiter-orders' as Page, color: 'bg-amber-600 hover:bg-amber-700 text-white' },
     { label: 'Payments', icon: Receipt, page: 'billing' as Page, color: 'bg-purple-600 hover:bg-purple-700 text-white' },
