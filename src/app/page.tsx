@@ -48,6 +48,7 @@ function HomeContent() {
   const setNotOnboarded = useAppConfig((state) => state.setNotOnboarded)
 
   const isCustomerMode = searchParams.get('c') === '1' || searchParams.get('customer') === '1' || searchParams.get('venue') != null
+  const initialVenueCode = searchParams.get('venue')?.trim().toUpperCase() || undefined
 
   const [authScreen, setAuthScreen] = useState<AuthScreen>('entry')
   const [rehydrated, setRehydrated] = useState(false)
@@ -130,7 +131,7 @@ function HomeContent() {
 
   // ── Customer mode (no auth required) ──
   if (isCustomerMode) {
-    return <CustomerApp />
+    return <CustomerApp initialVenueCode={initialVenueCode} />
   }
 
   // ── Loading: wait for both persist rehydration AND initial validation ──

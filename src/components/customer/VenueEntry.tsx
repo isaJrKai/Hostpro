@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -8,15 +8,43 @@ import { ArrowRight, Loader2, ShoppingBag } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCustomerSession } from '@/store/customer-session'
 
-export function VenueEntry() {
-  const [code, setCode] = useState('')
+export function VenueEntry({ initialCode }: { initialCode?: string }) {
+  const [code, setCode] = useState(initialCode || '')
   const [loading, setLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const { setVenue } = useCustomerSession()
+  const initialLookupStarted = useRef(false)
+
+  const lookupVenue = useCallback(async (raw: string) => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/venue/${encodeURIComponent(raw)}`)
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        toast.error(data.error || 'Venue not found. Please check your code.')
+        inputRef.current?.select()
+        return
+      }
+      const venue = await res.json()
+      setVenue(venue)
+      toast.success(`Welcome to ${venue.name}!`)
+    } catch {
+      toast.error('Something went wrong. Please try again.')
+      inputRef.current?.select()
+    } finally {
+      setLoading(false)
+    }
+  }, [setVenue])
 
   useEffect(() => {
+    if (initialCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(initialCode) && !initialLookupStarted.current) {
+      initialLookupStarted.current = true
+      setCode(initialCode.toUpperCase())
+      void lookupVenue(initialCode.toUpperCase())
+      return
+    }
     inputRef.current?.focus()
-  }, [])
+  }, [initialCode, lookupVenue])
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -27,24 +55,7 @@ export function VenueEntry() {
       return
     }
 
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/venue/${encodeURIComponent(raw)}`)
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        toast.error(data.error || 'Venue not found. Please check your code.')
-        setLoading(false)
-        inputRef.current?.select()
-        return
-      }
-      const venue = await res.json()
-      setVenue(venue)
-      toast.success(`Welcome to ${venue.name}!`)
-    } catch {
-      toast.error('Something went wrong. Please try again.')
-      setLoading(false)
-      inputRef.current?.select()
-    }
+    await lookupVenue(raw)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

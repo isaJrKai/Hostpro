@@ -86,10 +86,14 @@ function BottomNav() {
   )
 }
 
-export function CustomerApp() {
+export function CustomerApp({ initialVenueCode }: { initialVenueCode?: string }) {
   const { venue, step } = useCustomerSession()
+  const requestedCode = initialVenueCode?.trim().toUpperCase()
+  const activeCode = venue?.code?.trim().toUpperCase()
 
-  if (!venue) return <VenueEntry />
+  // A Discover deep-link must not silently open a previously selected venue.
+  if (requestedCode && requestedCode !== activeCode) return <VenueEntry initialCode={requestedCode} />
+  if (!venue) return <VenueEntry initialCode={requestedCode} />
 
   return (
     <>

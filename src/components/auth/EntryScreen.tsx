@@ -1,6 +1,7 @@
 'use client'
 
-import { Building2, UserCheck, Smartphone } from 'lucide-react'
+import Link from 'next/link'
+import { Building2, UserCheck, Smartphone, Compass } from 'lucide-react'
 
 interface EntryScreenProps {
   onSelectIdentity: (identity: 'business-signin' | 'business-register' | 'staff' | 'customer') => void
@@ -23,6 +24,10 @@ export function EntryScreen({ onSelectIdentity }: EntryScreenProps) {
         <p className="text-sm text-muted-foreground mb-12">
           Hospitality Operating System
         </p>
+
+        <Link href="/discover" className="mb-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary">
+          <Compass className="h-4 w-4" /> Explore hotels, restaurants and bars <span aria-hidden="true">↗</span>
+        </Link>
 
         {/* Three identity cards */}
         <div className="w-full max-w-sm space-y-3">

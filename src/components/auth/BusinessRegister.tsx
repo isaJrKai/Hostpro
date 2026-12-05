@@ -17,8 +17,8 @@ export function BusinessRegister({ onBack, onSuccess }: BusinessRegisterProps) {
   // Step 1: Business info
   const [businessName, setBusinessName] = useState('')
   const [businessType, setBusinessType] = useState('RESTAURANT')
-  const [currency, setCurrency] = useState('USD')
-  const [timezone, setTimezone] = useState('America/Los_Angeles')
+  const [currency, setCurrency] = useState('UGX')
+  const [timezone, setTimezone] = useState('Africa/Kampala')
   const [language, setLanguage] = useState('en')
   const [locationName, setLocationName] = useState('')
 
