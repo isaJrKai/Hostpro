@@ -77,6 +77,32 @@ function parseAmenities(value: string): string[] {
   }
 }
 
+function distributeGuests(adults: number, children: number, rooms: number, maxGuests: number) {
+  const allocation = Array.from({ length: rooms }, () => ({ adults: 1, children: 0 }))
+  let remainingAdults = adults - rooms
+  let cursor = 0
+  while (remainingAdults > 0) {
+    const room = allocation[cursor % rooms]
+    if (room.adults + room.children < maxGuests) {
+      room.adults += 1
+      remainingAdults -= 1
+    }
+    cursor += 1
+  }
+
+  let remainingChildren = children
+  cursor = 0
+  while (remainingChildren > 0) {
+    const room = allocation[cursor % rooms]
+    if (room.adults + room.children < maxGuests) {
+      room.children += 1
+      remainingChildren -= 1
+    }
+    cursor += 1
+  }
+  return allocation
+}
+
 function limited(response: NextResponse, windowMs = 900_000) {
   response.headers.set('Retry-After', String(formatRateLimitRetryAfter(windowMs)))
   return response
@@ -337,6 +363,13 @@ export async function POST(request: NextRequest) {
           businessId: profile.businessId,
           typeId: roomType.id,
           status: { notIn: UNSELLABLE_ROOM_STATES },
+          reservations: {
+            none: {
+              status: { in: ACTIVE_RESERVATION_STATES },
+              checkIn: { lt: stay.end },
+              checkOut: { gt: stay.start },
+            },
+          },
         },
         select: { id: true, number: true },
         orderBy: { number: 'asc' },
@@ -364,8 +397,8 @@ export async function POST(request: NextRequest) {
 
       const created: { reference: string; checkIn: Date; checkOut: Date; totalAmount: number }[] = []
       for (let index = 0; index < allocated.length; index += 1) {
-        const adultsForRoom = Math.floor(input.adults / input.rooms) + (index < input.adults % input.rooms ? 1 : 0)
-        const childrenForRoom = Math.floor(input.children / input.rooms) + (index < input.children % input.rooms ? 1 : 0)
+        const adultsForRoom = guestsByRoom[index].adults
+        const childrenForRoom = guestsByRoom[index].children
         const reservation = await tx.roomReservation.create({
           data: {
             guestName: input.guestName,
