@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, MapPin, Phone, Globe2 } from 'lucide-react'
 import { db } from '@/lib/db'
 
-type Props = { params: Promise<{ slug: string }> }
+type Props = {\n  params: Promise<{ slug: string }>\n  searchParams?: Promise<{ checkIn?: string; checkOut?: string; adults?: string; children?: string; rooms?: string }>\n}
 
 async function getProfile(slug: string) {
   return db.discoverProfile.findFirst({
@@ -16,6 +16,19 @@ async function getProfile(slug: string) {
       business: { select: { name: true, type: true, venueCode: true, logoUrl: true } },
     },
   })
+}
+
+function dateOffset(offset: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (key: string) => parts.find((item) => item.type === key)?.value ?? ''
+  const date = new Date(part('year') + '-' + part('month') + '-' + part('day') + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
 }
 
 function typeLabel(type: string) {
@@ -69,7 +82,7 @@ export default async function DiscoverVenuePage({ params }: Props) {
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
           <Link href="/" className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground transition-colors hover:text-primary">
             <ArrowLeft className="h-4 w-4" />
-            Back to the guide
+            Back to stays
           </Link>
           <Link href="/" className="font-serif text-[25px] leading-none tracking-[-0.06em]">hostpro</Link>
         </div>
@@ -161,10 +174,21 @@ export default async function DiscoverVenuePage({ params }: Props) {
               </a>
             )}
 
+            {isHotel && (
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">Pay the property directly. Online payment is not enabled for this reservation yet.</p>
+            )}
+
             {profile.contactPhone && (
               <a href={'tel:' + profile.contactPhone.replace(/[^+\d]/g, '')} className="mt-5 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
                 <Phone className="h-4 w-4 text-hospitality-copper" />
                 {profile.contactPhone}
+              </a>
+            )}
+
+            {profile.bookingUrl && isHotel && (
+              <a href={profile.bookingUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
+                <Globe2 className="h-4 w-4 text-hospitality-copper" />
+                Visit the property’s other booking site
               </a>
             )}
 
