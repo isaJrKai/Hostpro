@@ -348,6 +348,12 @@ export async function POST(request: NextRequest) {
     }
 
     const nightlyPrice = Number(roomType.basePrice)
+    if (!Number.isFinite(nightlyPrice) || nightlyPrice <= 0) {
+      return NextResponse.json(
+        { error: 'This property has not published a room rate yet.' },
+        { status: 409 }
+      )
+    }
     const totalAmount = nightlyPrice * stay.nights
     const guestEmail = input.guestEmail?.trim() || null
     const guestNotes = input.notes?.trim()
