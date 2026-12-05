@@ -1,29 +1,196 @@
-import type {Metadata} from 'next'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import {notFound} from 'next/navigation'
-import {ArrowLeft,ArrowUpRight,Building2,Globe2,MapPin,Phone,Sparkles} from 'lucide-react'
-import {db} from '@/lib/db'
-type Props={params:Promise<{slug:string}>}
-async function getProfile(slug:string){
- return db.discoverProfile.findFirst({where:{slug,isPublished:true,business:{is:{onboardingComplete:true}}},select:{
-  slug:true,headline:true,description:true,city:true,region:true,country:true,publicAddress:true,coverImageUrl:true,galleryUrls:true,categories:true,amenities:true,websiteUrl:true,bookingUrl:true,contactPhone:true,priceLevel:true,
-  business:{select:{name:true,type:true,venueCode:true,logoUrl:true}}
- }})
+import { notFound } from 'next/navigation'
+import { ArrowLeft, ArrowUpRight, MapPin, Phone, Globe2 } from 'lucide-react'
+import { db } from '@/lib/db'
+
+type Props = { params: Promise<{ slug: string }> }
+
+async function getProfile(slug: string) {
+  return db.discoverProfile.findFirst({
+    where: { slug, isPublished: true, business: { is: { onboardingComplete: true } } },
+    select: {
+      slug: true, headline: true, description: true, city: true, region: true, country: true,
+      publicAddress: true, coverImageUrl: true, galleryUrls: true, categories: true, amenities: true,
+      websiteUrl: true, bookingUrl: true, contactPhone: true, priceLevel: true,
+      business: { select: { name: true, type: true, venueCode: true, logoUrl: true } },
+    },
+  })
 }
-function typeLabel(type:string){if(type==='HOTEL_RESTAURANT_BAR')return 'Hotel · Restaurant · Bar';if(type==='HOTEL_RESTAURANT')return 'Hotel · Restaurant';if(type==='HOTEL')return 'Hotel';if(type==='RESTAURANT')return 'Restaurant';if(type==='BAR')return 'Bar';return 'Hospitality'}
-export async function generateMetadata({params}:Props):Promise<Metadata>{const {slug}=await params;const p=await getProfile(slug);if(!p)return{title:'Venue not found | HostPro Discover'};return{title:`${p.business.name} | HostPro Discover`,description:p.description.slice(0,155),openGraph:{title:p.business.name,description:p.description.slice(0,200),images:p.coverImageUrl?[p.coverImageUrl]:[],type:'website'}}}
-export default async function DiscoverVenuePage({params}:Props){
- const {slug}=await params;const p=await getProfile(slug);if(!p)notFound()
- const menuHref=p.business.venueCode?`/?c=1&venue=${encodeURIComponent(p.business.venueCode)}`:'/?c=1'
- const primaryHref=p.bookingUrl||(p.business.type.includes('HOTEL')?(p.contactPhone?`tel:${p.contactPhone.replace(/[^+\\d]/g,'')}`:null):menuHref)
- const primaryLabel=p.bookingUrl?'Book or reserve':p.business.type.includes('HOTEL')?'Call to enquire':'Explore menu'
- const price=p.priceLevel?({BUDGET:'Good value',MODERATE:'Mid-range',UPSCALE:'Upscale',LUXURY:'Luxury'} as Record<string,string>)[p.priceLevel]:null
- return <main className="min-h-screen bg-background"><header className="border-b border-border"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8"><Link href="/discover" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> Discover</Link><Link href="/" className="text-sm font-semibold tracking-wide">HOSTPRO</Link></div></header>
- <article className="mx-auto max-w-6xl px-5 pb-20 pt-7 sm:px-8 sm:pt-10"><div className="overflow-hidden rounded-2xl bg-muted">{p.coverImageUrl?<img src={p.coverImageUrl} alt={p.business.name+' venue'} className="max-h-[560px] min-h-[240px] w-full object-cover sm:aspect-[16/7]"/>:<div className="flex min-h-[260px] items-center justify-center bg-secondary/70 text-primary/60"><Building2 className="h-20 w-20" strokeWidth={1.1}/></div>}</div>
- <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[.18em] text-hospitality-copper">{typeLabel(p.business.type)}</p><h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{p.business.name}</h1><p className="mt-3 text-lg text-muted-foreground">{p.headline}</p><p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4 shrink-0"/>{[p.publicAddress,p.city,p.region,p.country].filter(Boolean).join(', ')}</p>
- <section className="mt-10 max-w-3xl"><h2 className="text-xl font-semibold">About this place</h2><p className="mt-4 whitespace-pre-line text-base leading-8 text-muted-foreground">{p.description}</p></section>
- {p.categories.length>0&&<section className="mt-9"><h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">What to expect</h2><div className="mt-3 flex flex-wrap gap-2">{p.categories.map(x=><span key={x} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm">{x}</span>)}</div></section>}
- {p.amenities.length>0&&<section className="mt-9"><h2 className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="h-4 w-4"/> Amenities and highlights</h2><div className="mt-3 flex flex-wrap gap-2">{p.amenities.map(x=><span key={x} className="rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary-foreground">{x}</span>)}</div></section>}
- {p.galleryUrls.length>0&&<section className="mt-10"><h2 className="text-xl font-semibold">A closer look</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{p.galleryUrls.map((url,i)=><img key={url} src={url} alt={p.business.name+' gallery '+(i+1)} loading="lazy" className="aspect-[5/3] w-full rounded-xl border border-border object-cover"/>)}</div></section>}
- </div><aside className="h-fit space-y-4 rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-8"><h2 className="text-lg font-semibold">Connect with the venue</h2><p className="text-sm leading-6 text-muted-foreground">Contact the team directly for current availability, details and reservations.</p>{primaryHref&&<a href={primaryHref} target={p.bookingUrl?'_blank':undefined} rel={p.bookingUrl?'noopener noreferrer':undefined} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{primaryLabel}<ArrowUpRight className="h-4 w-4"/></a>}{p.contactPhone&&<a href={'tel:'+p.contactPhone.replace(/[^+\\d]/g,'')} className="flex items-center gap-2 text-sm hover:text-primary"><Phone className="h-4 w-4"/>{p.contactPhone}</a>}{p.websiteUrl&&<a href={p.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 break-all text-sm hover:text-primary"><Globe2 className="h-4 w-4 shrink-0"/>Visit website</a>}{price&&<p className="border-t border-border pt-4 text-xs text-muted-foreground">Price positioning: {price}</p>}</aside></div></article></main>
+
+function typeLabel(type: string) {
+  if (type === 'HOTEL_RESTAURANT_BAR') return 'Hotel · Restaurant · Bar'
+  if (type === 'HOTEL_RESTAURANT') return 'Hotel · Restaurant'
+  if (type === 'HOTEL') return 'Hotel'
+  if (type === 'RESTAURANT') return 'Restaurant'
+  if (type === 'BAR') return 'Bar'
+  return 'Hospitality'
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const profile = await getProfile(slug)
+  if (!profile) return { title: 'Venue not found | HostPro Discover' }
+  return {
+    title: profile.business.name + ' | HostPro Discover',
+    description: profile.description.slice(0, 155),
+    openGraph: {
+      title: profile.business.name,
+      description: profile.description.slice(0, 200),
+      images: profile.coverImageUrl ? [profile.coverImageUrl] : [],
+      type: 'website',
+    },
+  }
+}
+
+export default async function DiscoverVenuePage({ params }: Props) {
+  const { slug } = await params
+  const profile = await getProfile(slug)
+  if (!profile) notFound()
+
+  const menuHref = profile.business.venueCode
+    ? '/?c=1&venue=' + encodeURIComponent(profile.business.venueCode)
+    : '/?c=1'
+  const primaryHref = profile.bookingUrl || (
+    profile.business.type.includes('HOTEL')
+      ? profile.contactPhone ? 'tel:' + profile.contactPhone.replace(/[^+\d]/g, '') : null
+      : menuHref
+  )
+  const primaryLabel = profile.bookingUrl
+    ? 'Book or reserve'
+    : profile.business.type.includes('HOTEL') ? 'Call to enquire' : 'Explore menu'
+  const price = profile.priceLevel
+    ? ({ BUDGET: 'Good value', MODERATE: 'Mid-range', UPSCALE: 'Upscale', LUXURY: 'Luxury' } as Record<string, string>)[profile.priceLevel]
+    : null
+
+  return (
+    <main className="min-h-screen bg-background">
+      <header className="border-b border-foreground/15">
+        <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
+          <Link href="/discover" className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground transition-colors hover:text-primary">
+            <ArrowLeft className="h-4 w-4" />
+            Back to the guide
+          </Link>
+          <Link href="/" className="font-serif text-[25px] leading-none tracking-[-0.06em]">hostpro</Link>
+        </div>
+      </header>
+
+      <article className="mx-auto max-w-[1320px] px-6 pb-24 pt-8 sm:px-10 sm:pt-12">
+        <div className="relative overflow-hidden bg-[#e9e5db]">
+          {profile.coverImageUrl ? (
+            <img
+              src={profile.coverImageUrl}
+              alt={profile.business.name + ' venue'}
+              className="max-h-[680px] min-h-[260px] w-full object-cover sm:aspect-[16/7]"
+            />
+          ) : (
+            <div className="flex min-h-[260px] items-center justify-center px-8 py-10 sm:min-h-[420px]">
+              {profile.business.logoUrl ? (
+                <img src={profile.business.logoUrl} alt={profile.business.name + ' logo'} className="max-h-32 max-w-[260px] object-contain" />
+              ) : (
+                <span className="font-serif text-[clamp(8rem,24vw,18rem)] leading-none tracking-[-0.09em] text-[#496557]/35">
+                  {profile.business.name.trim().charAt(0).toLocaleUpperCase()}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-12 grid gap-14 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-20">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-hospitality-copper">{typeLabel(profile.business.type)}</p>
+            <h1 className="mt-4 max-w-4xl font-serif text-[clamp(3rem,6vw,5.5rem)] leading-[0.98] tracking-[-0.055em]">{profile.business.name}</h1>
+            <p className="mt-5 max-w-3xl font-serif text-xl leading-relaxed text-muted-foreground sm:text-2xl">{profile.headline}</p>
+            <p className="mt-7 flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+              <MapPin className="mt-1 h-4 w-4 shrink-0 text-hospitality-copper" />
+              {[profile.publicAddress, profile.city, profile.region, profile.country].filter(Boolean).join(', ')}
+            </p>
+
+            <section className="mt-16 max-w-3xl border-t border-foreground/15 pt-8">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">About</p>
+              <h2 className="mt-3 font-serif text-3xl tracking-[-0.035em]">About this venue</h2>
+              <p className="mt-5 whitespace-pre-line text-base leading-8 text-muted-foreground">{profile.description}</p>
+            </section>
+
+            {profile.categories.length > 0 && (
+              <section className="mt-12 border-t border-foreground/15 pt-7">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">What to expect</p>
+                <div className="mt-5 flex flex-wrap gap-x-7 gap-y-3">
+                  {profile.categories.map(item => <span key={item} className="text-sm text-foreground">{item}</span>)}
+                </div>
+              </section>
+            )}
+
+            {profile.amenities.length > 0 && (
+              <section className="mt-12 border-t border-foreground/15 pt-7">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Facilities</p>
+                <div className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                  {profile.amenities.map(item => <span key={item} className="border-b border-foreground/10 pb-3 text-sm text-muted-foreground">{item}</span>)}
+                </div>
+              </section>
+            )}
+
+            {profile.galleryUrls.length > 0 && (
+              <section className="mt-14 border-t border-foreground/15 pt-8">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Gallery</p>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {profile.galleryUrls.map((url, index) => (
+                    <img key={url} src={url} alt={profile.business.name + ' gallery ' + (index + 1)} loading="lazy" className="aspect-[5/4] w-full object-cover" />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <aside className="h-fit border-t border-hospitality-copper/60 pt-7 lg:sticky lg:top-8 lg:border-t-0 lg:border-l lg:pl-9">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Contact & bookings</p>
+            <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.04em]">Contact the venue.</h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              Call the venue or use its booking link for availability, reservations and questions.
+            </p>
+
+            {primaryHref && (
+              <a
+                href={primaryHref}
+                target={profile.bookingUrl ? '_blank' : undefined}
+                rel={profile.bookingUrl ? 'noopener noreferrer' : undefined}
+                className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-3 bg-primary px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {primaryLabel}
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            )}
+
+            {profile.contactPhone && (
+              <a href={'tel:' + profile.contactPhone.replace(/[^+\d]/g, '')} className="mt-5 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
+                <Phone className="h-4 w-4 text-hospitality-copper" />
+                {profile.contactPhone}
+              </a>
+            )}
+
+            {profile.websiteUrl && (
+              <a href={profile.websiteUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
+                <Globe2 className="h-4 w-4 text-hospitality-copper" />
+                Visit website
+              </a>
+            )}
+
+            {price && (
+              <p className="mt-5 text-xs text-muted-foreground">Price positioning <span className="ml-2 font-semibold text-foreground">{price}</span></p>
+            )}
+          </aside>
+        </div>
+      </article>
+
+      <footer className="border-t border-foreground/20">
+        <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-8 sm:px-10">
+          <Link href="/discover" className="font-serif text-xl tracking-[-0.06em]">hostpro</Link>
+          <Link href="/discover" className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary hover:text-hospitality-copper">
+            Explore more places
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </footer>
+    </main>
+  )
 }
