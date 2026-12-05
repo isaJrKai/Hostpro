@@ -119,7 +119,7 @@ export function OnboardingWizard() {
         method: 'POST',
         body: JSON.stringify({ businessId: data.business.id }),
       })
-      if (!switchRes.ok) throw new Error('Venue created, but could not activate it. Select it from the venue switcher.')
+      if (!switchRes.ok) throw new Error('Business created, but could not activate it. Select it from the business switcher.')
       const switchData = await switchRes.json()
       setSession(switchData.session as AuthSession)
 
@@ -138,7 +138,7 @@ export function OnboardingWizard() {
       })
 
       reset()
-      toast.success('Your new venue is ready.')
+      toast.success('Your new business is ready.')
       setCurrentPage('dashboard')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong'
@@ -241,7 +241,7 @@ export function OnboardingWizard() {
                     Creating...
                   </>
                 ) : (
-                  'Create Venue'
+                  'Create Business'
                 )}
               </Button>
             ) : (

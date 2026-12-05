@@ -548,7 +548,6 @@ export function DiscoverBrowser() {
             <p className="mt-1 text-xs text-[#8A7A80]">Stays across Uganda</p>
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#6C5D62]">
-            <Link href="/business" className="hover:text-[#70283D]">For accommodation providers</Link>
             <Link href="/guest" className="hover:text-[#70283D]">Guest ordering</Link>
           </div>
         </div>
