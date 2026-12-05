@@ -346,6 +346,7 @@ export async function POST(request: NextRequest) {
     if (roomType.maxGuests * input.rooms < input.adults + input.children) {
       return NextResponse.json({ error: 'The selected room type cannot accommodate this guest count.' }, { status: 400 })
     }
+    const guestsByRoom = distributeGuests(input.adults, input.children, input.rooms, roomType.maxGuests)
 
     const nightlyPrice = Number(roomType.basePrice)
     if (!Number.isFinite(nightlyPrice) || nightlyPrice <= 0) {
