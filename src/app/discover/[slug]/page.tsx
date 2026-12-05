@@ -4,7 +4,10 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, MapPin, Phone, Globe2 } from 'lucide-react'
 import { db } from '@/lib/db'
 
-type Props = { params: Promise<{ slug: string }> }
+type Props = {
+  params: Promise<{ slug: string }>
+  searchParams?: Promise<{ checkIn?: string; checkOut?: string; adults?: string; children?: string; rooms?: string }>
+}
 
 async function getProfile(slug: string) {
   return db.discoverProfile.findFirst({
@@ -16,6 +19,25 @@ async function getProfile(slug: string) {
       business: { select: { name: true, type: true, venueCode: true, logoUrl: true } },
     },
   })
+}
+
+function dateOffset(offset: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kampala',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (key: string) => parts.find((item) => item.type === key)?.value ?? ''
+  const date = new Date(part('year') + '-' + part('month') + '-' + part('day') + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
+}
+
+function dateAfter(value: string, days: number): string {
+  const date = new Date(value + 'T12:00:00.000Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
 }
 
 function typeLabel(type: string) {
@@ -30,9 +52,9 @@ function typeLabel(type: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const profile = await getProfile(slug)
-  if (!profile) return { title: 'Venue not found | HostPro Discover' }
+  if (!profile) return { title: 'Venue not found | HostPro Stays' }
   return {
-    title: profile.business.name + ' | HostPro Discover',
+    title: profile.business.name + (profile.business.type.includes('HOTEL') ? ' | HostPro Stays' : ' | HostPro'),
     description: profile.description.slice(0, 155),
     openGraph: {
       title: profile.business.name,
@@ -43,22 +65,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function DiscoverVenuePage({ params }: Props) {
+export default async function DiscoverVenuePage({ params, searchParams }: Props) {
   const { slug } = await params
+  const requested = searchParams ? await searchParams : {}
   const profile = await getProfile(slug)
   if (!profile) notFound()
 
+  const checkIn = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkIn || '') ? requested.checkIn! : dateOffset(1)
+  const checkOut = /^\d{4}-\d{2}-\d{2}$/.test(requested.checkOut || '') && requested.checkOut! > checkIn
+    ? requested.checkOut!
+    : dateAfter(checkIn, 1)
+  const adults = Math.max(1, Math.min(20, Number.parseInt(requested.adults || '2', 10) || 2))
+  const children = Math.max(0, Math.min(20, Number.parseInt(requested.children || '0', 10) || 0))
+  const rooms = Math.max(1, Math.min(6, Number.parseInt(requested.rooms || '1', 10) || 1))
   const menuHref = profile.business.venueCode
     ? '/guest?venue=' + encodeURIComponent(profile.business.venueCode)
     : '/guest'
-  const primaryHref = profile.bookingUrl || (
-    profile.business.type.includes('HOTEL')
-      ? profile.contactPhone ? 'tel:' + profile.contactPhone.replace(/[^+\d]/g, '') : null
-      : menuHref
-  )
-  const primaryLabel = profile.bookingUrl
-    ? 'Book or reserve'
-    : profile.business.type.includes('HOTEL') ? 'Call to enquire' : 'Explore menu'
+  const staySearch = new URLSearchParams({
+    city: profile.city,
+    checkIn,
+    checkOut,
+    adults: String(Math.max(adults, rooms)),
+    children: String(children),
+    rooms: String(rooms),
+  })
+  const isHotel = profile.business.type.includes('HOTEL')
+  const primaryHref = isHotel
+    ? '/?' + staySearch.toString()
+    : profile.bookingUrl || menuHref
+  const primaryLabel = isHotel
+    ? 'Check room availability'
+    : profile.bookingUrl ? 'Book or reserve' : 'Explore menu'
   const price = profile.priceLevel
     ? ({ BUDGET: 'Good value', MODERATE: 'Mid-range', UPSCALE: 'Upscale', LUXURY: 'Luxury' } as Record<string, string>)[profile.priceLevel]
     : null
@@ -69,7 +106,7 @@ export default async function DiscoverVenuePage({ params }: Props) {
         <div className="mx-auto flex max-w-[1320px] items-center justify-between px-6 py-5 sm:px-10">
           <Link href="/" className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground transition-colors hover:text-primary">
             <ArrowLeft className="h-4 w-4" />
-            Back to the guide
+            Back to stays
           </Link>
           <Link href="/" className="font-serif text-[25px] leading-none tracking-[-0.06em]">hostpro</Link>
         </div>
@@ -143,17 +180,19 @@ export default async function DiscoverVenuePage({ params }: Props) {
           </div>
 
           <aside className="h-fit border-t border-hospitality-copper/60 pt-7 lg:sticky lg:top-8 lg:border-t-0 lg:border-l lg:pl-9">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">Contact & bookings</p>
-            <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.04em]">Contact the venue.</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-hospitality-copper">{isHotel ? 'Book on HostPro' : 'Contact & bookings'}</p>
+            <h2 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.04em]">{isHotel ? 'Check room availability.' : 'Contact the venue.'}</h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Call the venue or use its booking link for availability, reservations and questions.
+              {isHotel
+                ? 'Choose your dates and guest count to see available room types and current rates. Your reservation is recorded in the property’s HostPro workspace.'
+                : 'Call the venue or use its booking link for reservations and questions.'}
             </p>
 
             {primaryHref && (
               <a
                 href={primaryHref}
-                target={profile.bookingUrl ? '_blank' : undefined}
-                rel={profile.bookingUrl ? 'noopener noreferrer' : undefined}
+                target={!isHotel && profile.bookingUrl ? '_blank' : undefined}
+                rel={!isHotel && profile.bookingUrl ? 'noopener noreferrer' : undefined}
                 className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-3 bg-primary px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 {primaryLabel}
@@ -161,10 +200,21 @@ export default async function DiscoverVenuePage({ params }: Props) {
               </a>
             )}
 
+            {isHotel && (
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">Pay the property directly. Online payment is not enabled for this reservation yet.</p>
+            )}
+
             {profile.contactPhone && (
               <a href={'tel:' + profile.contactPhone.replace(/[^+\d]/g, '')} className="mt-5 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
                 <Phone className="h-4 w-4 text-hospitality-copper" />
                 {profile.contactPhone}
+              </a>
+            )}
+
+            {profile.bookingUrl && isHotel && (
+              <a href={profile.bookingUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-3 border-b border-foreground/15 pb-4 text-sm text-foreground hover:text-primary">
+                <Globe2 className="h-4 w-4 text-hospitality-copper" />
+                Visit the property’s other booking site
               </a>
             )}
 

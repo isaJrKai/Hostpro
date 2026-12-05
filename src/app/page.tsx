@@ -3,11 +3,11 @@ import { redirect } from 'next/navigation'
 import { DiscoverBrowser } from '@/components/discover/DiscoverBrowser'
 
 export const metadata: Metadata = {
-  title: 'HostPro | Discover hotels, restaurants and bars',
-  description: 'Explore considered stays, memorable tables and places to meet. Discover hospitality around you with HostPro.',
+  title: 'HostPro | Book accommodation across Uganda',
+  description: 'Search available hotel rooms, compare nightly prices and reserve directly with accommodation providers across Uganda.',
   openGraph: {
-    title: 'HostPro Discover',
-    description: 'Find your next place.',
+    title: 'HostPro Stays',
+    description: 'Find and reserve a place to stay in Uganda.',
     type: 'website',
   },
 }

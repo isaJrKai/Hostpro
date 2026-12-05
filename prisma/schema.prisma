@@ -25,8 +25,8 @@ model Business {
   organization        Organization       @relation(fields: [organizationId], references: [id])
   name                String
   type                String             // BAR, RESTAURANT, HOTEL, BAR_RESTAURANT, BAR_HOTEL, RESTAURANT_HOTEL, FULL_SERVICE
-  currency            String             @default("USD")
-  timezone            String             @default("UTC")
+  currency            String             @default("UGX")
+  timezone            String             @default("Africa/Kampala")
   language            String             @default("en")
   logoUrl             String?
   venueCode           String             @unique @default("")
