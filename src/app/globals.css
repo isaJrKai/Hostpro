@@ -162,19 +162,19 @@
 
 /* Subtle Fluent-inspired materials: reserve translucency for floating surfaces. */
 :root {
-  --mica-tint: 255 253 250;
+  --mica-tint: 247 244 239;
   --mica-flyout-opacity: 0.88;
   --mica-panel-opacity: 0.94;
   --mica-blur: 18px;
   --mica-rim: rgb(255 255 255 / 0.58);
-  --mica-shadow: 0 14px 36px rgb(28 43 35 / 0.14), 0 2px 8px rgb(28 43 35 / 0.07);
+  --mica-shadow: 0 12px 30px rgb(48 39 42 / 0.10), 0 1px 4px rgb(48 39 42 / 0.05);
 }
 .dark {
-  --mica-tint: 30 52 43;
+  --mica-tint: 42 31 36;
   --mica-flyout-opacity: 0.90;
   --mica-panel-opacity: 0.96;
   --mica-rim: rgb(255 255 255 / 0.12);
-  --mica-shadow: 0 16px 42px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.22);
+  --mica-shadow: 0 16px 42px rgb(0 0 0 / 0.34), 0 2px 8px rgb(0 0 0 / 0.20);
 }
 @layer components {
   .mica-flyout, .mica-panel {
