@@ -5,7 +5,7 @@ import { NAVIGATION_MAP, OUTLET_MAP, type BusinessTypeId } from '@/lib/business-
 
 export const createVenueSchema = z.object({
   businessName: z.string().trim().min(2).max(120),
-  businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
+  businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'SHORT_STAY', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
   currency: z.string().trim().regex(/^[A-Z]{3}$/),
   timezone: z.string().trim().min(1).max(80),
   language: z.string().trim().min(2).max(12),

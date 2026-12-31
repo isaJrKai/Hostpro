@@ -20,6 +20,12 @@ export const BUSINESS_TYPES = [
     icon: 'BedDouble' as const,
   },
   {
+    id: 'SHORT_STAY',
+    label: 'Airbnb / Short-stay',
+    description: 'Manage furnished homes, holiday rentals, nightly rates, availability, and guest reservations',
+    icon: 'Home' as const,
+  },
+  {
     id: 'HOTEL_RESTAURANT',
     label: 'Hotel + Restaurant',
     description: 'Combined hotel and dining operations under one roof',
@@ -39,6 +45,7 @@ export const OUTLET_MAP: Record<BusinessTypeId, { type: 'BAR' | 'RESTAURANT' | '
   BAR: [{ type: 'BAR', name: 'Main Bar' }],
   RESTAURANT: [{ type: 'RESTAURANT', name: 'Main Restaurant' }],
   HOTEL: [{ type: 'HOTEL', name: 'Main Hotel' }],
+  SHORT_STAY: [{ type: 'HOTEL', name: 'Main Short-stay Property' }],
   HOTEL_RESTAURANT: [
     { type: 'HOTEL', name: 'Hotel' },
     { type: 'RESTAURANT', name: 'Restaurant' },
@@ -121,10 +128,21 @@ const COMBINED_PAGES: NavItemDef[] = [
   { page: 'customer-display', label: 'Customer Display', group: 'Displays' },
 ]
 
+const SHORT_STAY_PAGES: NavItemDef[] = [
+  { page: 'dashboard', label: 'Dashboard', group: 'Main' },
+  { page: 'short-stays', label: 'Properties', group: 'Management' },
+  { page: 'reservations', label: 'Reservations', group: 'Management' },
+  { page: 'staff', label: 'Staff', group: 'Management' },
+  { page: 'billing', label: 'Billing', group: 'Management' },
+  { page: 'settings', label: 'Settings', group: 'Management' },
+  { page: 'reports', label: 'Reports', group: 'Analytics' },
+]
+
 export const NAVIGATION_MAP: Record<BusinessTypeId, NavItemDef[]> = {
   BAR: BAR_PAGES,
   RESTAURANT: RESTAURANT_PAGES,
   HOTEL: HOTEL_PAGES,
+  SHORT_STAY: SHORT_STAY_PAGES,
   HOTEL_RESTAURANT: COMBINED_PAGES,
   HOTEL_RESTAURANT_BAR: COMBINED_PAGES,
 }

@@ -83,7 +83,7 @@ export function VenueSwitcher() {
       setSession(data.session as AuthSession)
       queryClient.clear()
       setCurrentPage('dashboard')
-      toast.success('Venue switched')
+      toast.success('Business switched')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not switch venue')
     } finally {
@@ -110,7 +110,7 @@ export function VenueSwitcher() {
       setForm({ ...EMPTY_FORM, currency: session?.currency ?? 'UGX' })
       await activateVenue(data.business.id)
       await loadVenues()
-      toast.success('Venue created')
+      toast.success('Business created')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not create venue')
     } finally {
@@ -122,10 +122,10 @@ export function VenueSwitcher() {
 
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <label className="sr-only" htmlFor="active-venue">Active venue</label>
+      <label className="sr-only" htmlFor="active-business">Active business</label>
       <select
-        id="active-venue"
-        aria-label="Active venue"
+        id="active-business"
+        aria-label="Active business"
         value={session.businessId}
         disabled={loading || venues.length <= 1}
         onChange={(event) => void activateVenue(event.target.value)}
@@ -151,23 +151,24 @@ export function VenueSwitcher() {
           <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card text-card-foreground p-5 sm:p-6">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <h2 className="text-lg font-semibold">Add a venue</h2>
-                <p className="text-sm text-muted-foreground mt-1">Create another hotel, restaurant or bar under this organisation</p>
+                <h2 className="text-lg font-semibold">Add a business</h2>
+                <p className="text-sm text-muted-foreground mt-1">Create another business under this organisation</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="text-sm text-muted-foreground hover:text-foreground" aria-label="Close">Close</button>
             </div>
             <form onSubmit={handleCreateVenue} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1.5 text-sm">
-                  <span>Venue name</span>
+                  <span>Business name</span>
                   <input required minLength={2} maxLength={120} value={form.businessName} onChange={(e) => setForm((v) => ({ ...v, businessName: e.target.value }))} className="w-full h-10 rounded-lg border border-input bg-background px-3" placeholder="The Garden Restaurant" />
                 </label>
                 <label className="space-y-1.5 text-sm">
-                  <span>Venue type</span>
+                  <span>Business type</span>
                   <select value={form.businessType} onChange={(e) => setForm((v) => ({ ...v, businessType: e.target.value }))} className="w-full h-10 rounded-lg border border-input bg-background px-3">
                     <option value="BAR">Bar</option>
                     <option value="RESTAURANT">Restaurant</option>
                     <option value="HOTEL">Hotel</option>
+                    <option value="SHORT_STAY">Airbnb / Short-stay rental</option>
                     <option value="HOTEL_RESTAURANT">Hotel + Restaurant</option>
                     <option value="HOTEL_RESTAURANT_BAR">Hotel + Restaurant + Bar</option>
                   </select>
@@ -201,7 +202,7 @@ export function VenueSwitcher() {
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setOpen(false)} disabled={loading} className="h-10 px-4 rounded-lg border border-border text-sm">Cancel</button>
-                <button type="submit" disabled={loading} className="h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-60">{loading ? 'Creating…' : 'Create venue'}</button>
+                <button type="submit" disabled={loading} className="h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-60">{loading ? 'Creating…' : 'Create business'}</button>
               </div>
             </form>
           </div>

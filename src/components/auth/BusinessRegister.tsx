@@ -197,9 +197,9 @@ export function BusinessRegister({ onBack, onSuccess }: BusinessRegisterProps) {
                     type={showPassword ? 'text' : 'password'}
                     value={ownerPassword}
                     onChange={(e) => setOwnerPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="At least 10 characters"
                     required
-                    minLength={6}
+                    minLength={10}
                     className="w-full h-11 rounded-lg border border-border bg-background px-3 pr-10 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20 focus:border-foreground/40"
                   />
                   <button

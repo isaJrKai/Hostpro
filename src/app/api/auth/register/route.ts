@@ -16,7 +16,7 @@ function generateVenueCode(): string {
 
 const registerSchema = z.object({
   businessName: z.string().min(2).max(120),
-  businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
+  businessType: z.enum(['BAR', 'RESTAURANT', 'HOTEL', 'SHORT_STAY', 'HOTEL_RESTAURANT', 'HOTEL_RESTAURANT_BAR']),
   ownerName: z.string().min(2).max(100),
   ownerEmail: z.string().email().max(200),
   ownerPassword: z.string().min(10).max(128),
