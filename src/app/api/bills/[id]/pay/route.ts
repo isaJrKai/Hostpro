@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { requireRole } from '@/lib/api-auth'
 
 const paymentSchema = z.object({
-  paymentMethod: z.enum(['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE']),
+  paymentMethod: z.enum(['CASH', 'ROOM_CHARGE']),
   paymentReference: z.string().trim().max(100).optional(),
 }).strict()
 
@@ -12,19 +12,19 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'ADMIN', 'ADMIN', 'RECEPTIONIST'])
+  const { session, response } = await requireRole(request, ['OWNER', 'MANAGER', 'RECEPTIONIST'])
   if (response) return response
 
   try {
     const { id } = await params
     const parsed = paymentSchema.safeParse(await request.json().catch(() => null))
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid payment details', details: parsed.error.issues }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid payment details. Card and mobile-money payments must be confirmed by the payment provider, not entered manually.', details: parsed.error.issues }, { status: 400 })
     }
 
     const { paymentMethod, paymentReference } = parsed.data
-    if (paymentMethod !== 'CASH' && !paymentReference) {
-      return NextResponse.json({ error: 'Enter the payment reference for this method' }, { status: 400 })
+    if (paymentMethod === 'ROOM_CHARGE' && !paymentReference) {
+      return NextResponse.json({ error: 'Enter the room folio reference' }, { status: 400 })
     }
 
     const existing = await db.bill.findFirst({

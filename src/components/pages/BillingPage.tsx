@@ -255,17 +255,17 @@ export default function BillingPage() {
               <div><label className="text-sm font-medium">Payment Method</label>
                 <Select value={payMethod} onValueChange={setPayMethod}>
                   <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
-                  <SelectContent>{['CASH', 'CARD', 'MOBILE', 'ROOM_CHARGE'].map((m) => <SelectItem key={m} value={m}>{m.replace('_', ' ')}</SelectItem>)}</SelectContent>
+                  <SelectContent>{['CASH', 'ROOM_CHARGE'].map((m) => <SelectItem key={m} value={m}>{m.replace('_', ' ')}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              {payMethod && payMethod !== 'CASH' && (
+              {payMethod === 'ROOM_CHARGE' && (
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium" htmlFor="payment-reference">Payment reference</label>
-                  <Input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={100} placeholder="Receipt, transaction or room reference" />
+                  <Input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={100} placeholder="Room folio reference" />
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">This records a payment confirmed by your cashier. It does not verify settlement with a bank or mobile-money provider.</p>
-              <DialogFooter><Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button><Button onClick={() => payBill.mutate({ id: payDialog.id, paymentMethod: payMethod, paymentReference })} disabled={!payMethod || (payMethod !== 'CASH' && !paymentReference.trim()) || payBill.isPending}>Confirm Payment</Button></DialogFooter>
+              <p className="text-xs text-muted-foreground">Cash and room-folio entries are recorded by staff. Card and mobile-money payments will only be marked paid after Criteria Pay confirms them.</p>
+              <DialogFooter><Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button><Button onClick={() => payBill.mutate({ id: payDialog.id, paymentMethod: payMethod, paymentReference })} disabled={!payMethod || (payMethod === 'ROOM_CHARGE' && !paymentReference.trim()) || payBill.isPending}>Confirm Payment</Button></DialogFooter>
             </div>
           )}
         </DialogContent>

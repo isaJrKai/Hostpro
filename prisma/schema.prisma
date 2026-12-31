@@ -49,6 +49,7 @@ model Business {
   tableReservations   TableReservation[]
   orders              Order[]
   bills               Bill[]
+  paymentAttempts     PaymentAttempt[]
 
   // Relations — Hotel
   roomTypes           RoomType[]
@@ -325,6 +326,7 @@ model Bill {
   businessId    String
   business      Business   @relation(fields: [businessId], references: [id])
   items         BillItem[]
+  paymentAttempts PaymentAttempt[]
   sourceOrderId String?    @unique
   sourceOrder   Order?      @relation(fields: [sourceOrderId], references: [id])
   subtotal      Decimal    @db.Decimal(10, 2) @default(0)
@@ -353,6 +355,34 @@ model BillItem {
   total       Decimal  @db.Decimal(10, 2)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model PaymentAttempt {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  billId            String
+  bill              Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  provider          String   @default("CRITERIA")
+  channel           String   // MTN_MOMO, AIRTEL_MONEY
+  amount            Decimal  @db.Decimal(10, 2)
+  currency          String   @default("UGX")
+  status            String   @default("PENDING") // PENDING, SUCCEEDED, FAILED, EXPIRED, CANCELLED
+  idempotencyKey    String
+  providerReference String?
+  customerPhone     String?
+  checkoutUrl       String?
+  failureCode       String?
+  failureMessage    String?
+  requestedBy       String?
+  verifiedAt        DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([provider, providerReference])
+  @@index([businessId, status, createdAt])
+  @@index([billId, status])
 }
 
 // =====================================================================
